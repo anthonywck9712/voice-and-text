@@ -148,7 +148,7 @@ try {
     await source.return();
     assert.equal(worker.terminated, true);
   });
-  await test('Phonon preserves its cache worker and forwards native pace changes to the engine', async () => {
+  await test('Phonon preserves its cache worker and forwards requested pace changes', async () => {
     const finish = async (source, first, worker) => {
       worker.respond({ type: 'audio', chunk });
       await first;
@@ -196,7 +196,7 @@ try {
     assert.equal(
       latest(),
       worker,
-      'the adapter reloads its SDK model while retaining the cache-owning worker',
+      'pace changes retain the cache-owning worker and its loaded model',
     );
     assert.equal(latest().messages.at(-1).request.speed, 0.9);
     assert.equal(getBrowserVoiceSnapshot().engine, 'phonon');
@@ -367,10 +367,10 @@ await test('zero, one and two second writing pauses retain dictation phrase boun
   }
 });
 await test('voice requests reject unstable speed extremes and invalid writing pauses', () => {
-  for (const speed of [0.8, 1, 1.2]) {
+  for (const speed of [0.65, 0.8, 1, 1.2]) {
     assert.doesNotThrow(() => validateVoiceRequest({ ...request, speed }));
   }
-  for (const speed of [0.5, 0.79, 1.21, 1.5, NaN]) {
+  for (const speed of [0.5, 0.64, 1.21, 1.5, NaN]) {
     assert.throws(
       () => validateVoiceRequest({ ...request, speed }),
       /supported speed/,

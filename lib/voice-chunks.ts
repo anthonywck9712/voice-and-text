@@ -5,6 +5,7 @@ import {
   type ReadingOptions,
 } from './dictation';
 import { speechChunks } from './text';
+import { changeSpeechSpeed } from './speech-pace';
 import {
   dictationSpeechSegments,
   PUNCTUATION_PAUSE_SECONDS,
@@ -49,7 +50,7 @@ export function validateVoiceRequest(request: VoiceRequest) {
     typeof voice !== 'string' ||
     !voice.trim() ||
     !Number.isFinite(speed) ||
-    speed < 0.8 ||
+    speed < 0.65 ||
     speed > 1.2
   )
     throw new Error(
@@ -198,7 +199,9 @@ export async function* generateVoiceChunks(
       if (!result) {
         result = await engine.generate(chunk.spoken ?? chunk.text, {
           voice,
-          speed,
+          // Generate natural delivery first. Apply one exact tempo adjustment
+          // below for every engine, shared by playback and WAV downloads.
+          speed: 1,
         });
         if (
           !result.audio?.length ||
@@ -208,6 +211,14 @@ export async function* generateVoiceChunks(
           throw new Error(
             'The voice produced invalid audio. Try another voice.',
           );
+        result = {
+          ...result,
+          audio: await changeSpeechSpeed(
+            result.audio,
+            result.sampling_rate,
+            speed,
+          ),
+        };
         if (
           chunk.punctuation &&
           cueBytes + result.audio.byteLength < 4 * 1024 * 1024

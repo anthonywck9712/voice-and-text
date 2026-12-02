@@ -9,8 +9,6 @@ export const PHONON_MODEL_URL = `https://huggingface.co/gradium/phonon-31m-en/re
 export const PHONON_VOICES_URL = `https://huggingface.co/gradium/phonon-voices/resolve/${PHONON_VOICES_REVISION}/voices`;
 export const PHONON_DOWNLOAD_BYTES = 64_512_352;
 export const PHONON_SAMPLE_RATE = 24_000;
-export const PHONON_MIN_SPEED = 0.8;
-export const PHONON_MAX_SPEED = 1.2;
 
 // A small reading-focused selection from the official English catalogue.
 // Names, IDs, gender and regional accents are publisher metadata. Character
@@ -98,20 +96,6 @@ export function phononVoiceUrl(value: string) {
   const id = phononVoiceId(value);
   const preset = PHONON_PRESETS.find((voice) => voice.id === id)!;
   return `${PHONON_VOICES_URL}/${preset.file}.safetensors`;
-}
-
-export function phononDurationDelta(speed: number) {
-  if (
-    !Number.isFinite(speed) ||
-    speed < PHONON_MIN_SPEED ||
-    speed > PHONON_MAX_SPEED
-  ) {
-    throw new Error('Choose a Phonon speaking speed between 0.8× and 1.2×.');
-  }
-  // Native conditioning changes delivery without resampling or changing pitch.
-  // The model treats this as guidance, not an exact duration guarantee. Gradium
-  // recommends small deltas; this range stays between -0.167 and +0.25.
-  return Math.round((1 / speed - 1) * 1000) / 1000;
 }
 
 export const PHONON_MODEL_SPEC = {

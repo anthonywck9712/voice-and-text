@@ -1,5 +1,9 @@
 # Speech model and runtime notices
 
+## Reading speed
+
+Pitch-preserving tempo adjustment uses [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), version 1.3.2, under the [MIT license](public/licenses/signalsmith-stretch.txt). Its embedded WASM factory is unchanged; the Web Audio wrapper is removed so it can process PCM inside the existing speech worker. The adapter compensates the input and output latency and leaves writing pauses separate. The full notice records the upstream source URL and SHA-256 hashes. No extra service, model download or API key is required.
+
 ## Phonon
 
 The ten American/British presets use the public Phonon 31m English model and normal voices from Gradium's catalogue. Character voices and gated models are excluded. The model and voice catalogue are Apache-2.0; the `phonon-tts` runtime is MIT OR Apache-2.0, with its [Apache licence](public/licenses/phonon-apache-2.0.txt), [model notice](public/licenses/phonon-model.txt) and [compiled dependency notices](public/licenses/phonon-runtime-third-party.txt) retained.

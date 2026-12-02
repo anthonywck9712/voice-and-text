@@ -72,6 +72,11 @@ export default function VoiceText() {
   const isPhonon = voice?.voiceURI.startsWith('neural:phonon:');
   const licenceRequired = isSupertonic && !supertonicAccepted;
   const dictation = mode === 'dictation';
+  const paceDescription =
+    rate === 1
+      ? 'Normal'
+      : `${Math.round(Math.abs(1 - rate) * 100)}% ${rate < 1 ? 'slower' : 'faster'}`;
+  const paceMultiplier = `${Number(rate.toFixed(2))}×`;
   const currentText = dictation ? dictationText : text;
   const setCurrentText = dictation ? setDictationText : setText;
   const download = useAudioDownload(
@@ -314,24 +319,19 @@ export default function VoiceText() {
                     <div className="label-row">
                       <label htmlFor="pace">Reading speed</label>
                       <output htmlFor="pace">
-                        {isPhonon
-                          ? rate < 1
-                            ? 'Slower'
-                            : rate > 1
-                              ? 'Faster'
-                              : 'Natural'
-                          : `${rate.toFixed(2).replace(/0$/, '')}×`}
+                        {paceMultiplier} · {paceDescription}
                       </output>
                     </div>
                     <input
                       id="pace"
                       type="range"
-                      min="0.8"
+                      min="0.65"
                       max="1.2"
                       step="0.05"
                       disabled={active || importing || exporting}
                       value={rate}
                       aria-describedby="pace-help"
+                      aria-valuetext={`${rate} times normal speed, ${paceDescription.toLowerCase()}`}
                       onChange={(e) => setRate(Number(e.target.value))}
                     />
                     <div className="range-labels" aria-hidden="true">
@@ -340,10 +340,8 @@ export default function VoiceText() {
                     </div>
                   </div>
                   <p className="settings-note" id="pace-help">
-                    {dictation
-                      ? 'For clearer slow reading, use a gentle pace and add writing time between phrases.'
-                      : 'A gentle speed range keeps speech clearer. Applies to previews and downloads.'}
-                    {isPhonon && ' Phonon’s pace is approximate.'}
+                    Applies to previews, readings and downloads. Writing time
+                    between phrases stays the same.
                   </p>
                 </div>
                 {dictation && (

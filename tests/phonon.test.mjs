@@ -6,7 +6,6 @@ import {
   PHONON_MODEL_SPEC,
   PHONON_MODEL_REVISION,
   PHONON_VOICES_REVISION,
-  phononDurationDelta,
   phononVoiceId,
   phononVoiceUrl,
 } from '../lib/phonon-model.ts';
@@ -26,15 +25,6 @@ await test('Phonon accepts only pinned ordinary English catalogue voices', () =>
   assert.ok(PHONON_MODEL_SPEC.weights.q8.includes(PHONON_MODEL_REVISION));
   for (const id of ['../../model', 'F1', 'af_heart', 'Phonon:Harper', '']) {
     assert.throws(() => phononVoiceId(id), /available Phonon voices/u);
-  }
-});
-
-await test('native speed guidance is bounded and goes in the correct direction', () => {
-  assert.equal(phononDurationDelta(1), 0);
-  assert.equal(phononDurationDelta(0.8), 0.25);
-  assert.equal(phononDurationDelta(1.2), -0.167);
-  for (const speed of [0.5, 0.799, 1.201, 2, NaN, Infinity]) {
-    assert.throws(() => phononDurationDelta(speed), /0.8× and 1.2×/u);
   }
 });
 
@@ -60,27 +50,29 @@ function fixture({ failFirst = false, sampleRate = 24000 } = {}) {
   return { loads, calls, disposed, loader };
 }
 
-await test('voice changes reuse the model; speed changes reload native conditions without altering PCM', async () => {
+await test('voice and pace changes reuse natural synthesis for the shared PCM pace pipeline', async () => {
   const f = fixture();
-  const engine = await loadPhonon(() => {}, 1, 'phonon:Harper', f.loader);
+  const engine = await loadPhonon(() => {}, 0.65, 'phonon:Harper', f.loader);
   await engine.generate('Hello, class.', { voice: 'phonon:Spencer', speed: 1 });
   assert.equal(f.loads.length, 1);
+  assert.equal(f.loads[0].conditions.duration_delta, 0);
   const slow = await engine.generate('Write this sentence.', {
     voice: 'phonon:Harper',
-    speed: 0.8,
+    speed: 0.65,
   });
-  assert.equal(f.loads.length, 2);
-  assert.equal(f.loads[1].conditions.duration_delta, 0.25);
-  assert.deepEqual(f.disposed, [0]);
+  assert.equal(f.loads.length, 1);
+  assert.deepEqual(f.disposed, []);
   assert.deepEqual([...slow.audio], [0, 0.25, -0.25]);
   assert.equal(slow.sampling_rate, 24000);
   assert.deepEqual(f.calls[1].options, { voice: 'Harper', temperature: 0.3 });
   await engine.generate('Another phrase.', {
     voice: 'phonon:Harper',
-    speed: 0.8,
+    speed: 1.2,
   });
-  assert.equal(f.loads.length, 2);
+  assert.equal(f.loads.length, 1);
+  assert.ok(f.calls.every((call) => call.instance === 0));
   engine.dispose();
+  assert.deepEqual(f.disposed, [0]);
   await assert.rejects(
     engine.generate('Stopped.', { voice: 'phonon:Harper', speed: 1 }),
     /stopped/u,
@@ -99,6 +91,7 @@ await test('failed inference releases the model and subsequent generation can re
     speed: 1,
   });
   assert.equal(f.loads.length, 2);
+  assert.ok(f.loads.every((load) => load.conditions.duration_delta === 0));
   assert.equal(audio.sampling_rate, 24000);
   assert.deepEqual(f.disposed, [0]);
   engine.dispose();

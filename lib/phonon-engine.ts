@@ -3,7 +3,6 @@ import {
   PHONON_DOWNLOAD_BYTES,
   PHONON_MODEL_SPEC,
   PHONON_SAMPLE_RATE,
-  phononDurationDelta,
   phononVoiceId,
 } from './phonon-model.ts';
 
@@ -20,28 +19,21 @@ type Loader = (options: LoadOptions) => Promise<Runtime>;
 /** Browser-only synthesis using the publisher's worker and WASM/WebGPU runtime. */
 export async function loadPhonon(
   onProgress: (info: Progress) => void,
-  initialSpeed = 1,
+  // Retained for caller compatibility; the shared PCM pipeline applies pace.
+  _initialSpeed = 1,
   initialVoice = 'phonon:Zoey',
   // Injection keeps lifecycle/error tests independent of large model downloads.
   loadRuntime: Loader = (options) => PhononTTS.load(options),
 ) {
   let runtime: Runtime | null = null;
-  let durationDelta: number | null = null;
   let disposed = false;
   let queue = Promise.resolve();
 
-  async function prepare(speed: number, voice: string) {
-    const delta = phononDurationDelta(speed);
+  async function prepare(voice: string) {
     const id = phononVoiceId(voice);
     if (disposed)
       throw new Error('Voice engine was stopped. Try reading again.');
-    if (runtime && durationDelta === delta) return runtime;
-
-    // 0.8.0 exposes conditions only at load. Retain at most one live model;
-    // cached downloads are reused when a teacher changes the reading pace.
-    runtime?.dispose();
-    runtime = null;
-    durationDelta = null;
+    if (runtime) return runtime;
     const files = new Map<string, { loaded: number; total: number }>();
     let lastProgress = 0;
     onProgress({
@@ -56,7 +48,9 @@ export async function loadPhonon(
       device: 'auto',
       cache: true,
       voices: [id],
-      conditions: { duration_delta: delta },
+      // Preserve the model's natural delivery. The shared PCM pipeline changes
+      // duration consistently for playback and downloads without changing pitch.
+      conditions: { duration_delta: 0 },
       onProgress: (info) => {
         files.set(info.file, {
           loaded: info.loaded,
@@ -107,7 +101,6 @@ export async function loadPhonon(
       );
     }
     runtime = next;
-    durationDelta = delta;
     onProgress({
       stage: 'initializing',
       bytes: PHONON_DOWNLOAD_BYTES,
@@ -116,14 +109,14 @@ export async function loadPhonon(
     return next;
   }
 
-  await prepare(initialSpeed, initialVoice);
+  await prepare(initialVoice);
   return {
     generate(text: string, options: { voice: string; speed: number }) {
       const result = queue.then(async () => {
         if (typeof text !== 'string' || !text.trim())
           throw new Error('Enter some English text to read.');
         const id = phononVoiceId(options.voice);
-        const active = await prepare(options.speed, id);
+        const active = await prepare(id);
         const speech: SpeechOptions = { voice: id, temperature: 0.3 };
         try {
           const audio = await active.synth(text, speech);
@@ -137,7 +130,6 @@ export async function loadPhonon(
           active.dispose();
           if (runtime === active) {
             runtime = null;
-            durationDelta = null;
           }
           throw error;
         }
@@ -152,7 +144,6 @@ export async function loadPhonon(
       disposed = true;
       runtime?.dispose();
       runtime = null;
-      durationDelta = null;
     },
   };
 }
