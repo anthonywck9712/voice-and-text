@@ -31,6 +31,10 @@ export type VoiceChunk = {
   readPunctuation: boolean;
 };
 export type VoiceEngine = {
+  /** The model adjusts phoneme/latent durations before producing a waveform. */
+  nativeSpeed?: boolean;
+  /** Keep the model within its documented natural-duration range. */
+  minNativeSpeed?: number;
   generate(
     text: string,
     options: { voice: string; speed: number },
@@ -197,11 +201,14 @@ export async function* generateVoiceChunks(
     try {
       result = chunk.punctuation ? cues.get(chunk.spoken!) : undefined;
       if (!result) {
+        const synthesisSpeed = engine.nativeSpeed
+          ? Math.max(speed, engine.minNativeSpeed ?? speed)
+          : 1;
         result = await engine.generate(chunk.spoken ?? chunk.text, {
           voice,
-          // Generate natural delivery first. Apply one exact tempo adjustment
-          // below for every engine, shared by playback and WAV downloads.
-          speed: 1,
+          // Let capable models plan slower speech before creating the waveform.
+          // Phonon has only weak pacing hints and uses the speech tempo adapter.
+          speed: synthesisSpeed,
         });
         if (
           !result.audio?.length ||
@@ -211,14 +218,17 @@ export async function* generateVoiceChunks(
           throw new Error(
             'The voice produced invalid audio. Try another voice.',
           );
-        result = {
-          ...result,
-          audio: await changeSpeechSpeed(
-            result.audio,
-            result.sampling_rate,
-            speed,
-          ),
-        };
+        const waveformSpeed = speed / synthesisSpeed;
+        if (waveformSpeed !== 1) {
+          result = {
+            ...result,
+            audio: await changeSpeechSpeed(
+              result.audio,
+              result.sampling_rate,
+              waveformSpeed,
+            ),
+          };
+        }
         if (
           chunk.punctuation &&
           cueBytes + result.audio.byteLength < 4 * 1024 * 1024

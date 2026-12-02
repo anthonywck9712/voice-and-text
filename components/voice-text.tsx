@@ -340,8 +340,8 @@ export default function VoiceText() {
                     </div>
                   </div>
                   <p className="settings-note" id="pace-help">
-                    Applies to previews, readings and downloads. Writing time
-                    between phrases stays the same.
+                    Try 0.8× for gentle slow reading. Applies to previews,
+                    readings and downloads. Writing time stays the same.
                   </p>
                 </div>
                 {dictation && (

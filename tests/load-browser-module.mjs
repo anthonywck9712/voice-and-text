@@ -16,8 +16,15 @@ async function moduleUrl(url) {
     'import.meta.url',
     JSON.stringify(url.href),
   );
-  const imports = [...source.matchAll(/from\s+(['"])(\.[^'"]+)\1/g)];
+  const imports = [...source.matchAll(/from\s+(['"])([^'"]+)\1/g)];
   for (const match of imports) {
+    if (!match[2].startsWith('.')) {
+      source = source.replace(
+        match[0],
+        `from '${import.meta.resolve(match[2])}'`,
+      );
+      continue;
+    }
     const dependency = new URL(
       match[2] + (/\.(?:[cm]?js|ts)$/u.test(match[2]) ? '' : '.ts'),
       url,

@@ -2,7 +2,7 @@
 
 ## Reading speed
 
-Pitch-preserving tempo adjustment uses [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), version 1.3.2, under the [MIT license](public/licenses/signalsmith-stretch.txt). Its embedded WASM factory is unchanged; the Web Audio wrapper is removed so it can process PCM inside the existing speech worker. The adapter compensates the input and output latency and leaves writing pauses separate. The full notice records the upstream source URL and SHA-256 hashes. No extra service, model download or API key is required.
+Kokoro and Supertonic use their own model duration controls. Phonon's residual tempo adjustment uses the application's waveform-similarity overlap-add implementation. It follows standard waveform search and overlap principles without copying a third-party implementation. No additional runtime or service is used for tempo adjustment.
 
 ## Phonon
 
@@ -63,3 +63,7 @@ Transformers.js is Apache-2.0-licensed: <https://github.com/huggingface/transfor
 Runtime version pins and asset preparation are recorded in `package-lock.json`
 and `scripts/prepare-assets.mjs`. Model inference uses a Web Worker; the website
 never sends the user's reading text to a speech API.
+
+## English phrase suggestions
+
+[Compromise](https://github.com/spencermountain/compromise), pinned at 14.21.0, supplies English part-of-speech and phrase-chunk suggestions locally in the browser under the [MIT license](public/licenses/compromise.txt). Additional rules keep noun modifiers, auxiliary verb groups, phrasal verbs and prepositions with their objects where practical. Suggested word counts are a soft preference; this is a lightweight English parser, so teachers can review and edit the suggested line breaks. Original passage tokens and punctuation are retained, and text is never sent to a parsing service.

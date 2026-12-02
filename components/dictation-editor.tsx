@@ -110,13 +110,13 @@ export default function DictationEditor({
         </button>
       </div>
       {loading && (
-        <div className="import-state" role="status">
+        <output className="import-state">
           <LoaderCircle size={18} className="spin" />
           Reading your file on this device…
           <button className="text-button" onClick={cancel}>
             Cancel
           </button>
-        </div>
+        </output>
       )}
       <div className="phrase-tools">
         <label htmlFor="phrase-length">Suggested phrase length</label>
@@ -135,7 +135,7 @@ export default function DictationEditor({
           <button
             className="text-button"
             disabled={active || loading || !value.trim()}
-            onClick={() => split(value.replace(/\s*\n\s*/g, ' '))}
+            onClick={() => split(value)}
           >
             <Scissors size={15} />
             Suggest breaks
@@ -180,8 +180,9 @@ export default function DictationEditor({
       ) : (
         <>
           <p className="phrase-guide" id="phrase-guide">
-            One phrase per line. Press Enter where students should have time to
-            write. Review the suggested breaks before starting.
+            Suggestions keep noun, verb and prepositional phrases together where
+            possible. Length is a guide. Review the breaks, then press Enter
+            wherever students should have time to write.
           </p>
           <textarea
             id="source-text"

@@ -176,6 +176,8 @@ export async function loadSupertonic(onProgress: (info: Progress) => void) {
   const [durationModel, textModel, vectorModel, vocoder] = sessions;
   let disposed = false;
   return {
+    nativeSpeed: true,
+    minNativeSpeed: 0.7,
     async generate(text: string, options: { voice: string; speed: number }) {
       if (disposed)
         throw new Error('Voice engine was stopped. Try reading again.');

@@ -18,9 +18,17 @@ Download progress, initialization and generation are distinct UI states. A model
 
 Phonon 31m uses the official `phonon-tts` browser SDK with pinned Apache-2.0 model/voice snapshots. The catalogue includes ten ordinary US/UK voices; character voices are excluded. The SDK uses WebGPU when available, otherwise CPU WASM, including a non-relaxed SIMD build for Safari. No cross-origin isolation is required for single-thread fallback. Vite emits the nested SDK worker and its four WASM variants as same-origin static assets. Keep all emitted assets in the upload. Model-cache persistence varies by browser; do not assume Safari worker cache writes survive worker termination.
 
-The pace control is bounded to 0.65–1.2 and displays its numeric multiplier. All engines synthesize at their natural speed. The worker then uses the MIT-licensed Signalsmith Stretch runtime to adjust speech duration while preserving pitch: output samples equal `round(inputSamples / speed)`. Phonon's `duration_delta` stays at zero because its conditioning is only an approximate hint, not an exact tempo control. Changing pace no longer reloads its model. Playback, previews and WAV exports share the same adjusted PCM; the browser playback rate stays at 1. Spoken punctuation is adjusted before its fixed 220 ms leading pause is added, and the separate 0–30 second writing gaps are never stretched. At 0.65× the speech takes about 54% longer; model delivery itself may still vary between separate synthesis runs.
+The pace control is bounded to 0.65–1.2. Kokoro receives the selected speed directly so it plans slower phoneme durations before generating audio. Supertonic likewise adjusts its latent duration; its documented native floor is 0.7. A request for 0.65 uses native 0.7 plus only the small residual waveform adjustment (`0.65 / 0.7`). Do not stretch their already slowed output a second time.
+
+Phonon's native duration hints are too weak to provide the selected slow pace reliably, so it synthesizes at normal speed and uses speech-oriented waveform-similarity overlap-add (WSOLA). This preserves source waveform cycles rather than modifying spectral phases, with matched overlaps to reduce phasiness and repeated consonant attacks. Its output length is `round(inputSamples / speed)`. Natural speed bypasses processing completely, and changing pace does not reload the model. Native model timing can vary slightly from the selected rate. A numeric speed and pitch test does not establish perceived naturalness; listen to real passages as well.
+
+Playback, previews and WAV exports use the same processing. The browser playback rate stays at 1. All pace adjustment happens before adding the fixed 220 ms punctuation lead-in, and the separate 0–30 second writing gaps remain exact.
 
 Four Kokoro presets remain after reviewing the publisher's training-quality notes: Heart, Bella, Emma and Michael. These grades are selection evidence, not a guarantee of perceived naturalness. Supertonic uses ten denoising steps instead of five, following the publisher's quality guidance; this costs extra generation time. Voice previews use enough sentence context to assess phrasing.
+
+## Suggested dictation phrases
+
+Phrase suggestions run locally using the pinned Compromise English parser. Noun groups, verb groups and prepositions with their objects guide the boundaries; the selected word count is a soft preference. The algorithm keeps the original words and punctuation and changes only whitespace. Teachers can review and edit the line breaks before reading. This is a lightweight grammatical heuristic, not a full syntactic or meaning analysis, so ambiguous structures and unusual names can still need manual adjustment.
 
 ## Transcription and files
 

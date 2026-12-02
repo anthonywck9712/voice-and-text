@@ -121,6 +121,7 @@ async function load(request: VoiceRequest): Promise<VoiceEngine> {
     });
     const tts = new KokoroTTS(model, checkedTokenizer);
     return {
+      nativeSpeed: true,
       generate: (text: string, options: { voice: string; speed: number }) =>
         tts.generate(text, {
           ...options,

@@ -1,30 +1,13 @@
-import createStretchRuntime, {
-  type StretchRuntime,
-} from './vendor/signalsmith-stretch-wasm.mjs';
-
 export const MIN_SPEECH_SPEED = 0.65;
 export const MAX_SPEECH_SPEED = 1.2;
 
-let runtimePromise: Promise<StretchRuntime> | undefined;
-let queue = Promise.resolve();
-
-function runtime() {
-  runtimePromise ??= createStretchRuntime()
-    .then((instance) => {
-      instance._main();
-      return instance;
-    })
-    .catch((error) => {
-      runtimePromise = undefined;
-      throw error;
-    });
-  return runtimePromise;
-}
-
 /**
- * Change mono speech duration at fixed sample rate and pitch. Run in the voice
- * worker, before punctuation lead-ins and writing pauses are added. Natural
- * speed is bit-for-bit untouched. No AudioContext, network or API is needed.
+ * Pitch-preserving mono speech tempo adjustment using waveform-similarity
+ * overlap-add (WSOLA). It copies short waveform sequences and aligns their
+ * joins in the time domain, avoiding spectral reconstruction of the voice.
+ *
+ * Used only for an engine's residual pace adjustment. Native model timing is
+ * preferable where supported. Run before punctuation/writing silence is added.
  */
 export async function changeSpeechSpeed(
   audio: Float32Array,
@@ -43,70 +26,100 @@ export async function changeSpeechSpeed(
     throw new TypeError('The voice returned invalid audio samples.');
   if (speed === 1 || audio.length === 0) return audio;
 
-  // The small WASM runtime owns one set of buffers. Serialize requests so even
-  // concurrent callers cannot overwrite another phrase's state or PCM.
-  const result = queue.then(async () => {
-    const wasm = await runtime();
-    wasm._presetDefault(1, sampleRate);
-    wasm._reset();
-    wasm._setTransposeSemitones(0, 8000 / sampleRate);
-    wasm._setFormantSemitones(0, false);
-    wasm._setFormantBase(0);
-    const inputLatency = wasm._inputLatency();
-    const outputLatency = wasm._outputLatency();
-    const bufferLength = inputLatency + outputLatency;
-    const pointer = wasm._setBuffers(1, bufferLength);
-    const output = new Float32Array(Math.round(audio.length / speed));
-    const blockSize = 128;
-    // Warm up against the zero-padded history, then discard those frames. This
-    // avoids treating the first phoneme as a new filter's fade-in. The timeline
-    // below follows upstream buffer playback and compensates both latencies.
-    const preRoll = Math.ceil(bufferLength / speed / blockSize) * blockSize;
-    for (
-      let position = -preRoll;
-      position < output.length;
-      position += blockSize
-    ) {
-      const count = Math.min(blockSize, output.length - position);
-      const end = Math.round((position + outputLatency) * speed + inputLatency);
-      const start = end - bufferLength;
-      const input = new Float32Array(wasm.HEAP8.buffer, pointer, bufferLength);
-      input.fill(0);
-      const first = Math.max(0, start);
-      const last = Math.min(audio.length, end);
-      if (last > first) input.set(audio.subarray(first, last), first - start);
-      wasm._seek(bufferLength, speed);
-      wasm._process(0, count);
-      if (position >= 0) {
-        // Re-read memory after processing: WASM may grow its backing buffer.
-        output.set(
-          new Float32Array(
-            wasm.HEAP8.buffer,
-            pointer + bufferLength * 4,
-            count,
-          ),
-          position,
-        );
+  const length = Math.max(1, Math.round(audio.length / speed));
+  const output = new Float32Array(length);
+  const sequence = Math.round(sampleRate * 0.06);
+  // Fifty-percent overlap is deliberate: shorter joins can replay a consonant
+  // attack outside the overlap when slowing down. Keep that transition in the
+  // region whose waveforms are matched, then crossfade only aligned samples.
+  const overlap = Math.round(sampleRate * 0.03);
+  const hop = sequence - overlap;
+  const search = Math.round(sampleRate * 0.025);
+  const coarseStep = Math.max(1, Math.round(sampleRate / 8000));
+  const window = Float32Array.from(
+    { length: overlap },
+    (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / (overlap + 1)),
+  );
+  const sample = (index: number) =>
+    index >= 0 && index < audio.length ? audio[index] : 0;
+  let previous = -1;
+
+  for (let position = 0; position < length; position += hop) {
+    const expected = Math.round(position * speed);
+    let best = expected;
+    if (position && audio.length > sequence) {
+      // Anchor every search to the source timeline. Letting correlation alone
+      // drive the analysis position can drift and repeat whole syllables.
+      const first = Math.max(previous + 1, expected - search);
+      const last = Math.min(audio.length - overlap, expected + search);
+      let outputEnergy = 0;
+      for (let i = 0; i < overlap && position + i < length; i += coarseStep)
+        outputEnergy += output[position + i] ** 2;
+
+      if (first <= last) {
+        let bestScore = -Infinity;
+        const score = (candidate: number) => {
+          let dot = 0;
+          let energy = 0;
+          for (
+            let i = 0;
+            i < overlap && position + i < length;
+            i += coarseStep
+          ) {
+            const next = sample(candidate + i);
+            dot += next * output[position + i];
+            energy += next * next;
+          }
+          // A silent join must match silence too. Skipping correlation there
+          // can copy the same plosive twice on either side of a quiet interval.
+          const similarity =
+            outputEnergy < 1e-9
+              ? 1 - Math.min(1, energy * 1e6)
+              : dot / Math.sqrt(Math.max(1e-20, outputEnergy * energy));
+          return similarity - 0.04 * ((candidate - expected) / search) ** 2;
+        };
+        for (
+          let candidate = first;
+          candidate <= last;
+          candidate += coarseStep
+        ) {
+          const similarity = score(candidate);
+          if (similarity > bestScore) {
+            bestScore = similarity;
+            best = candidate;
+          }
+        }
+        const center = best;
+        for (
+          let candidate = Math.max(first, center - coarseStep);
+          candidate <= Math.min(last, center + coarseStep);
+          candidate++
+        ) {
+          const similarity = score(candidate);
+          if (similarity > bestScore) {
+            bestScore = similarity;
+            best = candidate;
+          }
+        }
       }
     }
-    // A two-millisecond taper prevents a discontinuity at a phrase boundary;
-    // it does not add silence, trim phonemes or change the requested duration.
-    const edge = Math.min(
-      Math.round(sampleRate * 0.002),
-      Math.floor(output.length / 2),
-    );
-    for (let i = 0; i < edge; i++) {
-      const gain = i / edge;
-      output[i] *= gain;
-      output[output.length - 1 - i] *= gain;
+
+    for (let i = 0; i < sequence && position + i < length; i++) {
+      const next = sample(best + i);
+      output[position + i] =
+        position && i < overlap
+          ? output[position + i] * (1 - window[i]) + next * window[i]
+          : next;
     }
-    if (!output.every(Number.isFinite))
-      throw new Error('Speech pace adjustment failed. Please retry.');
-    return output;
-  });
-  queue = result.then(
-    () => {},
-    () => {},
-  );
-  return result;
+    previous = best;
+  }
+
+  // Taper only the actual utterance edges, not every processing sequence.
+  const edge = Math.min(Math.round(sampleRate * 0.002), Math.floor(length / 2));
+  for (let i = 0; i < edge; i++) {
+    const gain = i / edge;
+    output[i] *= gain;
+    output[length - 1 - i] *= gain;
+  }
+  return output;
 }

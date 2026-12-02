@@ -1,3 +1,5 @@
+import { grammaticalPhrases } from './phrase-boundaries.ts';
+
 export const MAX_PASSAGE_LENGTH = 20000;
 export const MAX_PHRASES = 400;
 export type ReadingOptions = {
@@ -25,39 +27,15 @@ export function dictationPhrases(text: string) {
     }));
 }
 
-/** Suggest short groups without changing words, punctuation, or their order. */
+/** Suggest grammatical groups; selected word counts are a soft preference. */
 export function phraseBreaks(text: string, targetWords = 6) {
   if (![4, 6, 8, 12].includes(targetWords))
     throw new Error('Choose a supported phrase length.');
-  const phrases: string[] = [];
-  const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
-  for (const paragraph of text.replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
-    for (const { segment } of segmenter.segment(paragraph)) {
-      const words = segment.trim().split(/\s+/u).filter(Boolean);
-      while (words.length) {
-        if (words.length <= targetWords + 2) {
-          phrases.push(words.join(' '));
-          break;
-        }
-        // Prefer an actual clause boundary near the selected length.
-        const min = Math.max(2, targetWords - 2);
-        const max = Math.min(words.length - 2, targetWords + 2);
-        let cut = targetWords;
-        let best = Infinity;
-        for (let i = min; i <= max; i++) {
-          if (
-            /[,;:!?—][”’"')\]]?$/u.test(words[i - 1]) &&
-            Math.abs(i - targetWords) < best
-          ) {
-            cut = i;
-            best = Math.abs(i - targetWords);
-          }
-        }
-        phrases.push(words.splice(0, cut).join(' '));
-      }
-    }
-  }
-  return phrases.join('\n');
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/)
+    .flatMap((paragraph) => grammaticalPhrases(paragraph, targetWords))
+    .join('\n');
 }
 
 export function passageError(text: string) {

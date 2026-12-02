@@ -39,7 +39,7 @@ async function collect(source) {
   return result;
 }
 
-await test('reading pace changes speech duration while every engine receives natural speed', async () => {
+await test('waveform-paced models receive natural speed and produce the requested duration', async () => {
   for (const sampleRate of sampleRates) {
     for (const speed of [...speeds, 1]) {
       const label = `${sampleRate} Hz at ${speed}×`;
@@ -79,6 +79,61 @@ await test('reading pace changes speech duration while every engine receives nat
       if (speed === 1) assert.deepEqual(chunks[0].audio, untouched, label);
     }
   }
+});
+
+await test('models with native pace synthesize at the requested speed without a second waveform stretch', async () => {
+  for (const sampleRate of sampleRates) {
+    for (const speed of speeds) {
+      const engine = { ...naturalEngine(sampleRate), nativeSpeed: true };
+      const request = {
+        text: 'A complete phrase.',
+        voice: voiceForRate.get(sampleRate),
+        speed,
+        dictationPause: 2,
+        readPunctuation: true,
+      };
+      const chunks = await collect(
+        generateVoiceChunks(engine, request, new AbortController().signal),
+      );
+      assert.ok(engine.calls.every((call) => call.speed === speed));
+      // The engine already generated slow phonemes. Every output sample must
+      // pass through unchanged, before the punctuation lead-in is appended.
+      assert.deepEqual(chunks[0].audio, engine.samples);
+      assert.equal(
+        chunks[1].audio.length,
+        engine.samples.length + Math.round(0.22 * sampleRate),
+      );
+      assert.deepEqual(
+        chunks[1].audio.subarray(Math.round(0.22 * sampleRate)),
+        engine.samples,
+      );
+      assert.deepEqual(
+        chunks.map((chunk) => chunk.pauseAfter),
+        [0, 2],
+      );
+    }
+  }
+});
+
+await test('the lowest requested rate respects the model native floor and applies only the small remaining adjustment', async () => {
+  const engine = {
+    ...naturalEngine(44100),
+    nativeSpeed: true,
+    minNativeSpeed: 0.7,
+  };
+  const request = {
+    text: 'Read this slowly.',
+    voice: 'supertonic:F1',
+    speed: 0.65,
+  };
+  const chunks = await collect(
+    generateVoiceChunks(engine, request, new AbortController().signal),
+  );
+  assert.equal(engine.calls[0].speed, 0.7);
+  assert.equal(
+    chunks[0].samples,
+    Math.round(engine.samples.length / (0.65 / 0.7)),
+  );
 });
 
 await test('slow and fast WAVs retain exact punctuation lead-ins and 0, 1 or 2 second writing gaps', async () => {

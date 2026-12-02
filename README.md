@@ -5,7 +5,8 @@
 A free English voice studio that runs on the visitor’s device. Static hosting requires no application server, API key, Azure subscription, or visitor account.
 
 - Neural voices only: ten Phonon American/British voices, four selected Kokoro alternatives, and ten Supertonic English presets.
-- Pitch-preserving reading speeds from 0.65× to 1.2×; separate dictation writing pauses from 0 to 30 seconds.
+- Native slow delivery where the voice supports it, with speech-oriented tempo adjustment for Phonon; separate writing pauses from 0 to 30 seconds.
+- Grammar-aware phrase suggestions keep common noun, verb and prepositional groups together, with editable line breaks.
 - Teacher dictation from pasted text, TXT, DOCX and selectable-text PDF, with editable phrase breaks, writing time and optional spoken punctuation.
 - A 220 ms pause before spoken punctuation; writing pauses occur once per phrase.
 - WAV creation and downloads, independent of live playback.

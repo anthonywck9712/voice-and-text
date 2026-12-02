@@ -36,14 +36,120 @@ await test('automatic phrase suggestions preserve words, quotes, numbers and pun
   for (const length of [4, 6, 8, 12]) {
     const result = phraseBreaks(source, length);
     assert.equal(result.replace(/\s+/g, ' '), source.replace(/\s+/g, ' '));
-    assert.ok(
-      dictationPhrases(result).every(
-        (p) => p.text.split(/\s+/).length <= length + 2,
-      ),
-    );
+    assert.ok(dictationPhrases(result).every((p) => p.text.trim()));
   }
   assert.throws(() => phraseBreaks(source, 0));
 });
+await test('phrase suggestions protect noun, verb and prepositional groups with a soft word target', () => {
+  const examples = [
+    [
+      'The history of the old village has been carefully recorded in a beautifully illustrated book.',
+      [
+        'The history of the old village',
+        'has been carefully recorded',
+        'in a beautifully illustrated book.',
+      ],
+    ],
+    [
+      'The extremely talented young musician could not have been practising in the small rehearsal room before school.',
+      [
+        'The extremely talented young musician',
+        'could not have been practising',
+        'in the small rehearsal room',
+        'before school.',
+      ],
+    ],
+    [
+      'The students have not been working very carefully on their science projects this week.',
+      ['have not been working very carefully', 'on their science projects'],
+    ],
+    [
+      'The students have not yet handed in their carefully prepared science projects.',
+      ['have not yet handed in', 'their carefully prepared science projects.'],
+    ],
+    [
+      'They are going to carry out the experiment at the end of the lesson.',
+      ['are going to carry out', 'the experiment', 'at the end of the lesson.'],
+    ],
+    [
+      'A group of eager students waited in front of the old school building before the morning assembly.',
+      [
+        'A group of eager students',
+        'in front of the old school building',
+        'before the morning assembly.',
+      ],
+    ],
+    [
+      'She has not yet been able to finish the carefully written report on local wildlife.',
+      ['has not yet been able to finish', 'the carefully written report'],
+    ],
+    [
+      'We had to put up with the loud noise from the construction site across the road.',
+      [
+        'had to put up with',
+        'the loud noise',
+        'from the construction site',
+        'across the road.',
+      ],
+    ],
+    [
+      'My younger brother’s new English teacher will be meeting us after the afternoon lesson.',
+      [
+        'My younger brother’s new English teacher',
+        'will be meeting',
+        'after the afternoon lesson.',
+      ],
+    ],
+  ];
+  for (const [text, groups] of examples) {
+    for (const length of [4, 6, 8, 12]) {
+      const result = phraseBreaks(text, length);
+      assert.equal(result.replace(/\s+/gu, ' '), text);
+      for (const group of groups)
+        assert.ok(
+          result.split('\n').some((line) => line.includes(group)),
+          `${length}: split ${group}\n${result}`,
+        );
+    }
+  }
+  // A seven-word PP intentionally exceeds "about 4"; fixed word counts must
+  // not cut "in front of" away from the preposition's complete object.
+  assert.ok(
+    phraseBreaks(
+      'A group of eager students waited in front of the old school building before the morning assembly.',
+      4,
+    ).includes('in front of the old school building'),
+  );
+});
+
+await test('phrase suggestions favour clause pauses and preserve names, numbers and URL tokens', () => {
+  const source =
+    'Dr. Wong said, “We paid $12.50 for the tickets.” Although it rained, everyone enjoyed the school visit.';
+  const result = phraseBreaks(source, 4);
+  assert.equal(result.replace(/\s+/gu, ' '), source);
+  assert.match(result, /Dr\. Wong said,\n/u);
+  assert.match(result, /Although it rained,\n/u);
+  assert.ok(!result.includes('Dr.\n'));
+  const technical =
+    'Students at St. John’s College should arrive at 9:30 a.m. with two hundred and fifty dollars. Visit https://school.edu.hk/help?step=1 or email class.teacher@example.com for details.';
+  for (const length of [4, 6, 8, 12]) {
+    const output = phraseBreaks(technical, length);
+    assert.equal(output.replace(/\s+/gu, ' '), technical);
+    for (const group of [
+      'St. John’s College',
+      'at 9:30 a.m.',
+      'two hundred and fifty dollars.',
+      'https://school.edu.hk/help?step=1',
+      'class.teacher@example.com',
+    ])
+      assert.ok(
+        output.split('\n').some((line) => line.includes(group)),
+        `split ${group}: ${output}`,
+      );
+  }
+  assert.equal(phraseBreaks('   \n\n ', 6), '');
+});
+
 await test('manual line boundaries retain exact source offsets and blank lines add no phrases', () => {
   const source = '  A clear morning,\r\n\r\n we walked to school. \n';
   const phrases = dictationPhrases(source);
