@@ -1,4 +1,8 @@
-import { type PhrasePosition, type ReadingOptions } from './dictation';
+import {
+  dictationPhrases,
+  type PhrasePosition,
+  type ReadingOptions,
+} from './dictation';
 import { browserVoiceChunks } from './browser-voice';
 import {
   VoiceChunkValidator,
@@ -70,6 +74,12 @@ export class NeuralPlayer {
       if (this.stopped) return;
       const request = { text, voice, speed, ...options };
       const validator = new VoiceChunkValidator(request);
+      const phraseEnds =
+        options.dictationPause === undefined
+          ? []
+          : dictationPhrases(text).map(
+              (phrase) => phrase.offset + phrase.text.length,
+            );
       this.timer = setInterval(() => this.tick(), 80);
       for await (const chunk of this.source(request, this.controller.signal)) {
         // The worker only computes another chunk when the consumer asks for it.
@@ -80,7 +90,9 @@ export class NeuralPlayer {
           // Buffer each phrase so slower devices cannot insert an unpredictable
           // gap before a punctuation label. Its 220 ms pause is already in PCM.
           this.pending.push(chunk);
-          if (chunk.pauseAfter) this.flush();
+          // A zero-second writing pause still ends a phrase. Wait for its final
+          // source range, including any cue, then start without waiting for done.
+          if (chunk.end === phraseEnds[chunk.phrase - 1]) this.flush();
         } else this.schedule(chunk);
       }
       if (this.stopped) return;

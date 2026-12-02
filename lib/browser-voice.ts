@@ -16,7 +16,7 @@ export type BrowserVoiceSnapshot = {
   total?: number;
   progress?: number;
   message: string;
-  engine?: 'kokoro' | 'supertonic';
+  engine?: 'kokoro' | 'supertonic' | 'phonon';
   diagnostic?: string;
 };
 let snapshot: BrowserVoiceSnapshot = {
@@ -61,9 +61,11 @@ export async function* browserVoiceChunks(
     );
   active = true;
   const jobId = ++sequence;
-  const engine = request.voice.startsWith('supertonic:')
-    ? 'supertonic'
-    : 'kokoro';
+  const engine = request.voice.startsWith('phonon:')
+    ? 'phonon'
+    : request.voice.startsWith('supertonic:')
+      ? 'supertonic'
+      : 'kokoro';
   let complete = false;
   let fatal: Error | undefined;
   let pending:

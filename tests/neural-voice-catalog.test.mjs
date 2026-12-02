@@ -23,7 +23,13 @@ await test('every offered Kokoro voice matches the installed English voice catal
     voice.voiceURI.replace(/^neural:/u, ''),
   );
   assert.equal(new Set(offeredIds).size, offeredIds.length);
-  assert.deepEqual([...offeredIds].sort(), supportedEnglishIds);
+  assert.ok(offeredIds.length > 0);
+  for (const id of offeredIds) {
+    assert.ok(
+      supportedEnglishIds.includes(id),
+      `${id}: unsupported English voice`,
+    );
+  }
   for (const voice of KOKORO_VOICES) {
     assert.match(voice.voiceURI, /^neural:[ab][fm]_[a-z]+$/u);
     const supported = supportedVoices[voice.voiceURI.slice('neural:'.length)];

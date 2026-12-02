@@ -62,6 +62,10 @@ const progress = (info: Omit<BrowserVoiceSnapshot, 'engine'>) =>
 async function load(request: VoiceRequest): Promise<VoiceEngine> {
   if (engine) return engine;
   engine = (async () => {
+    if (request.voice.startsWith('phonon:')) {
+      const { loadPhonon } = await import('./phonon-engine');
+      return loadPhonon(progress, request.speed, request.voice);
+    }
     if (request.voice.startsWith('supertonic:')) {
       const { loadSupertonic } = await import('./supertonic-engine');
       return loadSupertonic(progress);

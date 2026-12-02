@@ -5,20 +5,24 @@ import {
   neuralVoiceRequestId,
 } from '../lib/voice-options.ts';
 import { voiceModelState } from '../lib/voice-model-state.ts';
+import { NEURAL_VOICES } from '../lib/text.ts';
 
 function installed(name, lang, localService = true, voiceURI = name) {
   return { name, lang, localService, voiceURI, default: false };
 }
 
-await test('the browser menu exposes 38 free model voices without needing installed system voices', () => {
+await test('the browser menu exposes only the curated neural catalog without installed voices', () => {
   const voices = availableEnglishVoices();
-  assert.equal(voices.length, 38);
-  assert.equal(new Set(voices.map((voice) => voice.voiceURI)).size, 38);
-  assert.equal(voices.filter((voice) => voice.engine === 'Kokoro').length, 28);
+  assert.ok(voices.length > 0);
   assert.equal(
-    voices.filter((voice) => voice.engine === 'Supertonic').length,
-    10,
+    new Set(voices.map((voice) => voice.voiceURI)).size,
+    voices.length,
   );
+  assert.deepEqual(
+    voices.map((voice) => voice.voiceURI),
+    NEURAL_VOICES.map((voice) => voice.voiceURI),
+  );
+  assert.ok(voices.every((voice) => voice.voiceURI.startsWith('neural:')));
   assert.ok(voices.every((voice) => !voice.systemVoice));
   assert.equal(
     voices.filter((voice) => voice.lang === 'en-HK' || voice.lang === 'en-SG')
@@ -43,23 +47,17 @@ await test('only a published free voice can route to browser neural inference', 
   }
 });
 
-await test('local Hong Kong and Singapore voices are retained while remote and non-English voices are excluded', () => {
-  const hk = installed('Local Hong Kong', 'en_HK');
-  const sg = installed('Local Singapore', 'en-SG');
+await test('device voices cannot enter the menu, even when their names or IDs claim to be neural', () => {
+  const baseline = availableEnglishVoices();
   const voices = availableEnglishVoices([
-    hk,
-    sg,
-    installed('Microsoft Online', 'en-HK', false),
-    installed('French voice', 'fr-FR'),
-    installed('Boing', 'en-US'),
-    installed('Local Hong Kong', 'en-HK', true, 'duplicate'),
+    installed('Local Hong Kong', 'en_HK'),
+    installed('Local Singapore', 'en-SG'),
+    installed('Microsoft Online Neural', 'en-US', false),
+    installed('Neural Heart', 'en-US', true, 'neural:af_heart'),
+    installed('Local British Neural', 'en-GB'),
   ]);
-  const system = voices.filter((voice) => voice.systemVoice);
-  assert.equal(system.length, 2);
-  assert.equal(system.find((voice) => voice.lang === 'en-HK').systemVoice, hk);
-  assert.equal(system.find((voice) => voice.lang === 'en-SG').systemVoice, sg);
-  for (const voice of system)
-    assert.equal(neuralVoiceRequestId(voice.voiceURI), null);
+  assert.deepEqual(voices, baseline);
+  assert.ok(voices.every((voice) => !voice.systemVoice));
 });
 
 const downloading = {
@@ -127,5 +125,23 @@ await test('a loaded model stays ready while generating speech, but an error doe
     voiceModelState({ ...downloading, stage: 'ready' }, 'supertonic', false)
       .ready,
     false,
+  );
+});
+
+await test('Phonon download state follows its own model and cannot reuse Kokoro readiness', () => {
+  const phononDownload = { ...downloading, engine: 'phonon' };
+  assert.equal(
+    voiceModelState(phononDownload, 'phonon', true).downloading,
+    true,
+  );
+  assert.equal(voiceModelState(phononDownload, 'kokoro', true).busy, false);
+  assert.equal(
+    voiceModelState({ ...downloading, stage: 'ready' }, 'phonon', false).ready,
+    false,
+  );
+  assert.equal(
+    voiceModelState({ ...phononDownload, stage: 'ready' }, 'phonon', false)
+      .ready,
+    true,
   );
 });

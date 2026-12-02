@@ -1,4 +1,5 @@
 import { SUPERTONIC_VOICES } from './supertonic-model.ts';
+import { PHONON_VOICES } from './phonon-model.ts';
 
 export const SAMPLE_TEXT =
   'A little practice, every day, can make a remarkable difference. Read something that interests you. Listen to the rhythm of each sentence, and give yourself time to find your own voice.\n\nYou do not have to get every word perfect. Start with curiosity, keep going, and enjoy what you discover along the way.';
@@ -57,6 +58,8 @@ export function speechChunks(text: string, limit = 450) {
 // English voices bundled with kokoro-js. Keep the browser catalog independent of
 // the inference package so importing this list does not load the model client-side.
 // Source: https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md
+// Curated alternatives: strongest two US presets, the best-graded UK preset,
+// and one of the highest-graded male presets in the publisher's training notes.
 export const KOKORO_VOICES = [
   {
     voiceURI: 'neural:af_heart',
@@ -71,88 +74,10 @@ export const KOKORO_VOICES = [
     character: 'Female voice',
   },
   {
-    voiceURI: 'neural:af_alloy',
-    name: 'Alloy',
-    lang: 'en-US',
+    voiceURI: 'neural:bf_emma',
+    name: 'Emma',
+    lang: 'en-GB',
     character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_aoede',
-    name: 'Aoede',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_jessica',
-    name: 'Jessica',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_kore',
-    name: 'Kore',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_nicole',
-    name: 'Nicole',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_nova',
-    name: 'Nova',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_river',
-    name: 'River',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_sarah',
-    name: 'Sarah',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:af_sky',
-    name: 'Sky',
-    lang: 'en-US',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:am_adam',
-    name: 'Adam',
-    lang: 'en-US',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:am_echo',
-    name: 'Echo',
-    lang: 'en-US',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:am_eric',
-    name: 'Eric',
-    lang: 'en-US',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:am_fenrir',
-    name: 'Fenrir',
-    lang: 'en-US',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:am_liam',
-    name: 'Liam',
-    lang: 'en-US',
-    character: 'Male voice',
   },
   {
     voiceURI: 'neural:am_michael',
@@ -160,75 +85,13 @@ export const KOKORO_VOICES = [
     lang: 'en-US',
     character: 'Male voice',
   },
-  {
-    voiceURI: 'neural:am_onyx',
-    name: 'Onyx',
-    lang: 'en-US',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:am_puck',
-    name: 'Puck',
-    lang: 'en-US',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:am_santa',
-    name: 'Santa',
-    lang: 'en-US',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:bf_emma',
-    name: 'Emma',
-    lang: 'en-GB',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:bf_alice',
-    name: 'Alice',
-    lang: 'en-GB',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:bf_isabella',
-    name: 'Isabella',
-    lang: 'en-GB',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:bf_lily',
-    name: 'Lily',
-    lang: 'en-GB',
-    character: 'Female voice',
-  },
-  {
-    voiceURI: 'neural:bm_daniel',
-    name: 'Daniel',
-    lang: 'en-GB',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:bm_fable',
-    name: 'Fable',
-    lang: 'en-GB',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:bm_george',
-    name: 'George',
-    lang: 'en-GB',
-    character: 'Male voice',
-  },
-  {
-    voiceURI: 'neural:bm_lewis',
-    name: 'Lewis',
-    lang: 'en-GB',
-    character: 'Male voice',
-  },
 ].map((voice) => ({ ...voice, engine: 'Kokoro' }));
 
-export const NEURAL_VOICES = [...KOKORO_VOICES, ...SUPERTONIC_VOICES];
+export const NEURAL_VOICES = [
+  ...PHONON_VOICES,
+  ...KOKORO_VOICES,
+  ...SUPERTONIC_VOICES,
+];
 const ACCENTS: Record<string, string> = {
   'en-us': 'American',
   'en-gb': 'British',

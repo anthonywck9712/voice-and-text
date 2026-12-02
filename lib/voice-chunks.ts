@@ -6,7 +6,6 @@ import {
 } from './dictation';
 import { speechChunks } from './text';
 import {
-  coalesceSpokenChunks,
   dictationSpeechSegments,
   PUNCTUATION_PAUSE_SECONDS,
 } from './spoken-punctuation';
@@ -50,8 +49,8 @@ export function validateVoiceRequest(request: VoiceRequest) {
     typeof voice !== 'string' ||
     !voice.trim() ||
     !Number.isFinite(speed) ||
-    speed < 0.5 ||
-    speed > 1.5
+    speed < 0.8 ||
+    speed > 1.2
   )
     throw new Error(
       'Choose a voice and enter 1–20,000 characters at a supported speed.',
@@ -66,12 +65,12 @@ export function validateVoiceRequest(request: VoiceRequest) {
   if (
     dictationPause !== undefined &&
     (!Number.isInteger(dictationPause) ||
-      dictationPause < 3 ||
+      dictationPause < 0 ||
       dictationPause > 30 ||
       dictationPhrases(text).length > MAX_PHRASES)
   )
     throw new Error(
-      'Choose a writing pause of 3–30 seconds and use up to 400 phrases.',
+      'Choose a writing pause of 0–30 seconds and use up to 400 phrases.',
     );
 }
 
@@ -98,6 +97,8 @@ export async function* generateVoiceChunks(
     count: number;
     spoken?: string;
     punctuation?: boolean;
+    prefix?: string;
+    suffix?: string;
   };
   const source: Part[] =
     dictationPause === undefined
@@ -113,31 +114,74 @@ export async function* generateVoiceChunks(
           phrase: i + 1,
           count: phrases.length,
         }));
-  const expand = (part: Part): Part[] =>
-    readPunctuation
-      ? dictationSpeechSegments(
-          text,
-          part.offset,
-          part.offset + part.text.length,
-        ).map((segment, i, segments) => ({
-          ...part,
-          text: text.slice(segment.offset, segment.end),
-          offset: segment.offset,
-          spoken: segment.text,
-          punctuation: segment.punctuation,
-          pauseAfter: i === segments.length - 1 ? part.pauseAfter : 0,
-        }))
-      : [part];
-  const pending = source
-    .flatMap((part) =>
-      speechChunks(part.text, 300).map((piece, i, pieces) => ({
+  const expand = (part: Part): Part[] => {
+    if (!readPunctuation) return [part];
+    const segments = dictationSpeechSegments(
+      text,
+      part.offset,
+      part.offset + part.text.length,
+    );
+    return segments.map((segment, i) => {
+      let prefix = '';
+      let suffix = '';
+      if (!segment.punctuation) {
+        // Keep the model's prosody cues in its spoken copy. Their source ranges
+        // still belong to the separately named cues, with their own PCM pause.
+        for (let j = i - 1; j >= 0; j--) {
+          const mark = segments[j];
+          if (!mark.punctuation || !mark.text.startsWith('open ')) break;
+          prefix = text.slice(mark.offset, mark.end) + prefix;
+        }
+        for (let j = i + 1; j < segments.length; j++) {
+          const mark = segments[j];
+          if (!mark.punctuation || mark.text.startsWith('open ')) break;
+          // A hyphen or slash may itself be pronounced by a model. Sentence
+          // punctuation, ellipses, dashes and closing quotes are prosodic cues.
+          if (!/^(?:hyphen|slash|backslash)$/u.test(mark.text)) {
+            suffix += text.slice(mark.offset, mark.end);
+          }
+        }
+      }
+      return {
+        ...part,
+        text: text.slice(segment.offset, segment.end),
+        offset: segment.offset,
+        spoken: segment.text,
+        punctuation: segment.punctuation,
+        prefix,
+        suffix,
+        pauseAfter: i === segments.length - 1 ? part.pauseAfter : 0,
+      };
+    });
+  };
+  const split = (part: Part, limit: number): Part[] => {
+    if (part.punctuation) return [part];
+    const pieces = speechChunks(
+      part.text,
+      Math.max(
+        1,
+        limit - (part.prefix?.length ?? 0) - (part.suffix?.length ?? 0),
+      ),
+    );
+    return pieces.map((piece, i) => {
+      const prefix = i === 0 ? part.prefix : '';
+      const suffix = i === pieces.length - 1 ? part.suffix : '';
+      return {
         ...part,
         text: piece.text,
         offset: part.offset + piece.offset,
+        prefix,
+        suffix,
+        spoken: readPunctuation
+          ? `${prefix ?? ''}${piece.text}${suffix ?? ''}`
+          : undefined,
         pauseAfter: i === pieces.length - 1 ? part.pauseAfter : 0,
-      })),
-    )
-    .flatMap(expand);
+      };
+    });
+  };
+  // Expand first so an ellipsis or a quoted question stays intact even when a
+  // long phrase needs smaller model inputs. Source ranges never overlap.
+  const pending = source.flatMap(expand).flatMap((part) => split(part, 300));
   // Cache only fixed punctuation labels, within this job; never store passage text.
   const cues = new Map<
     string,
@@ -176,25 +220,19 @@ export async function* generateVoiceChunks(
       if (
         !(error instanceof Error) ||
         error.message !== 'VOICE_INPUT_TOO_LONG' ||
+        chunk.punctuation ||
         chunk.text.length < 2
       )
         throw error;
       let limit = Math.max(1, Math.floor(chunk.text.length / 2));
       let parts: Part[];
       while (true) {
-        const split = speechChunks(chunk.text, limit);
-        parts = split.map((part, i) => ({
-          ...chunk,
-          text: part.text,
-          offset: chunk.offset + part.offset,
-          pauseAfter: i === split.length - 1 ? chunk.pauseAfter : 0,
-        }));
-        if (readPunctuation) parts = coalesceSpokenChunks(text, parts);
+        parts = split(chunk, limit);
         if (parts.length > 1) break;
         if (limit === 1) throw error;
         limit = Math.max(1, Math.floor(limit / 2));
       }
-      pending.unshift(...parts.flatMap(expand));
+      pending.unshift(...parts);
       continue;
     }
     signal.throwIfAborted();

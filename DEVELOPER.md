@@ -4,15 +4,23 @@
 
 ## Speech lifecycle and latency
 
-`lib/browser-voice.ts` owns one speech worker and one active inference job. It sends demand for one transferred PCM chunk at a time. `lib/voice.worker.ts` loads Kokoro or Supertonic on demand; switching engines releases the previous worker to bound memory. A stopped job terminates inference, discards queued PCM and ignores stale job messages. Public model downloads may remain cached by the browser.
+`lib/browser-voice.ts` owns one speech worker and one active inference job. It sends demand for one transferred PCM chunk at a time. `lib/voice.worker.ts` loads Phonon, Kokoro or Supertonic on demand; switching engines releases the previous worker to bound memory. A stopped job terminates inference, discards queued PCM and ignores stale job messages. Public model downloads may remain cached by the browser.
 
 Kokoro uses its own pinned Transformers 3 runtime, shared with the package’s Tensor constructor through a Vite resolver. Whisper uses Transformers 4 independently. Copy each matching ONNX runtime using `scripts/prepare-assets.mjs`; mixing runtime binaries causes initialization failures. Single-thread WebAssembly avoids requiring cross-origin isolation headers on GitHub Pages.
 
-`lib/voice-chunks.ts` retains source offsets through chunking and spoken punctuation. Dictation buffers a complete phrase before playback to avoid arbitrary gaps within it; each punctuation name has a 220 ms PCM prefix. One writing pause follows each final phrase segment. Normal reading starts with the first complete chunk. Downloads encode PCM and silence directly without waiting for audible playback.
+`lib/voice-chunks.ts` retains source offsets through chunking and spoken punctuation. Dictation buffers a complete phrase before playback to avoid arbitrary gaps within it; each punctuation name has a 220 ms PCM prefix. One writing pause follows each final phrase segment. A zero-second pause still flushes each complete phrase promptly; it does not change dictation into ordinary reading. Spoken punctuation retains the original mark in the preceding model-input text for prosody, then names it separately after 220 ms of silence; source offsets always refer to the original passage. Normal reading starts with the first complete chunk. Downloads encode PCM and silence directly without waiting for audible playback.
 
 `NeuralPlayer` resumes its AudioContext within the play gesture and schedules sources against the audio clock. Pause suspends that clock, including writing countdowns. Stop aborts the worker job, closes the audio context and releases sources. Browser background/auto-play rules still apply; keep the page visible when testing playback.
 
 Download progress, initialization and generation are distinct UI states. A model error or stalled operation resets the worker so another attempt can succeed. Inference diagnostics contain only phase/error categories; model-loading diagnostics may include public asset/runtime errors. Neither may log passage text or audio. No background retries send user content or bill a provider.
+
+## Neural voice quality and pace
+
+Phonon 31m uses the official `phonon-tts` browser SDK with pinned Apache-2.0 model/voice snapshots. The catalogue includes ten ordinary US/UK voices; character voices are excluded. The SDK uses WebGPU when available, otherwise CPU WASM, including a non-relaxed SIMD build for Safari. No cross-origin isolation is required for single-thread fallback. Vite emits the nested SDK worker and its four WASM variants as same-origin static assets. Keep all emitted assets in the upload. Model-cache persistence varies by browser; do not assume Safari worker cache writes survive worker termination.
+
+The pace control is intentionally bounded to 0.8–1.2: extreme neural duration settings can exaggerate phonemes and disrupt rhythm. Phonon's `duration_delta` is native model guidance, mapped conservatively from this control, and does not promise an exact duration multiplier. Its UI uses Slower/Natural/Faster labels. Changing Phonon's pace recreates its inner SDK model because conditions are accepted only at load. The outer worker stays alive to retain its cache on Safari; cached weights can be reused. No engine changes PCM playback rate or pitch. For teaching, use gentle speech with independent 0–30 second writing gaps.
+
+Four Kokoro presets remain after reviewing the publisher's training-quality notes: Heart, Bella, Emma and Michael. These grades are selection evidence, not a guarantee of perceived naturalness. Supertonic uses ten denoising steps instead of five, following the publisher's quality guidance; this costs extra generation time. Voice previews use enough sentence context to assess phrasing.
 
 ## Transcription and files
 
@@ -28,7 +36,7 @@ The public release excludes the old NAS server/Compose files, private environmen
 
 ## Validation
 
-Run `npm run typecheck`, `npm run test:browser` and `npm run build:pages`. Unit tests cover lifecycle cancellation/retry, bounded buffering, source coverage, punctuation timing, export sample rates, installed voices and model catalog identity. They use stubbed inference and do not establish actual voice quality. Complete the real browser, permissions, download, cache and recovery checklist in [GITHUB-PAGES.md](GITHUB-PAGES.md) before claiming those behaviors verified.
+Run `npm run typecheck`, `npm run test:browser` and `npm run build:pages`. Unit tests cover lifecycle cancellation/retry, bounded buffering, source coverage, punctuation timing, export sample rates, neural-only routing and model catalog identity. They use stubbed inference and do not establish actual voice quality. Complete the real browser, permissions, download, cache and recovery checklist in [GITHUB-PAGES.md](GITHUB-PAGES.md) before claiming those behaviors verified.
 
 ## Dependencies
 

@@ -1,8 +1,20 @@
 # Speech model and runtime notices
 
+## Phonon
+
+The ten American/British presets use the public Phonon 31m English model and normal voices from Gradium's catalogue. Character voices and gated models are excluded. The model and voice catalogue are Apache-2.0; the `phonon-tts` runtime is MIT OR Apache-2.0, with its [Apache licence](public/licenses/phonon-apache-2.0.txt), [model notice](public/licenses/phonon-model.txt) and [compiled dependency notices](public/licenses/phonon-runtime-third-party.txt) retained.
+
+- Model: <https://huggingface.co/gradium/phonon-31m-en>
+- Model snapshot: `92741c5b07d085ff840e26fea8ce43110b87852f`
+- Voice catalogue: <https://huggingface.co/gradium/phonon-voices>
+- Voice snapshot: `0ee17205f254b5abc43b266c8a0f215565c352f7`
+- Runtime: <https://github.com/gradium-ai/xn-ptts/tree/main/ptts-wasm/js>, `phonon-tts@0.8.0`
+
+Synthesis is on-device, without an API key, subscription, telemetry, or uploaded passage. First use downloads roughly 65 MB of weights plus configuration, tokenizer, voice and runtime assets. Names and accent labels come from the publisher's metadata; they do not imply recordings of human readers.
+
 ## Kokoro
 
-The 28 American and British neural presets use Kokoro-82M-v1.0 and Kokoro.js.
+The four selected American and British neural presets use Kokoro-82M-v1.0 and Kokoro.js.
 Model: <https://huggingface.co/hexgrad/Kokoro-82M> (Apache-2.0).
 Browser weights: <https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX>.
 Code: <https://github.com/hexgrad/kokoro/tree/main/kokoro.js> (Apache-2.0).

@@ -69,6 +69,7 @@ export default function VoiceText() {
   const neuralVoice = voice ? neuralVoiceRequestId(voice.voiceURI) : null;
   const isNeural = neuralVoice !== null;
   const isSupertonic = voice?.voiceURI.startsWith('neural:supertonic:');
+  const isPhonon = voice?.voiceURI.startsWith('neural:phonon:');
   const licenceRequired = isSupertonic && !supertonicAccepted;
   const dictation = mode === 'dictation';
   const currentText = dictation ? dictationText : text;
@@ -88,7 +89,7 @@ export default function VoiceText() {
   const exporting = download.phase === 'generating';
   const modelState = voiceModelState(
     neuralModel,
-    isSupertonic ? 'supertonic' : 'kokoro',
+    isPhonon ? 'phonon' : isSupertonic ? 'supertonic' : 'kokoro',
     active || exporting,
   );
   const modelBusy = isNeural && modelState.busy;
@@ -174,10 +175,9 @@ export default function VoiceText() {
               <p>
                 Neural voices and transcription run in your browser. A first-use
                 download provides the speech models; your text, uploaded
-                passages and recordings are not sent to a speech service.
-                Installed voices are limited to voices that your browser
-                identifies as local. Your browser caches models when storage is
-                available. Save audio and transcripts before closing this page.
+                passages and recordings are not sent to a speech service. Your
+                browser caches models when storage is available. Save audio and
+                transcripts before closing this page.
               </p>
             </div>
             <button className="text-button" onClick={() => setHelp(false)}>
@@ -218,14 +218,7 @@ export default function VoiceText() {
                   <SlidersHorizontal size={18} />
                   Voice settings
                 </h2>
-                <span>
-                  {
-                    speech.voices.filter((v) =>
-                      v.voiceURI.startsWith('neural:'),
-                    ).length
-                  }{' '}
-                  free neural voices
-                </span>
+                <span>{speech.voices.length} free neural voices</span>
               </div>
               <div
                 className={`settings-groups ${dictation ? 'with-dictation' : ''}`}
@@ -236,15 +229,10 @@ export default function VoiceText() {
                       <AudioLines size={23} strokeWidth={1.7} />
                     </span>
                     <div>
-                      <strong>
-                        {voice?.name ||
-                          (speech.voicesLoaded
-                            ? 'Choose a voice'
-                            : 'Finding your voices…')}
-                      </strong>
+                      <strong>{voice?.name || 'Choose a neural voice'}</strong>
                       <span>
                         {voice
-                          ? `${accentName(voice.lang)} · ${isNeural ? `${voice.engine || 'Neural'} voice` : 'Installed voice'}`
+                          ? `${accentName(voice.lang)} · ${voice.engine || 'Neural'} voice`
                           : 'English voices for your reading'}
                       </span>
                     </div>
@@ -259,7 +247,7 @@ export default function VoiceText() {
                       }
                       onClick={() =>
                         speech.speak(
-                          'Hello. Take a moment to listen. This is how your text will sound.',
+                          'A clear voice makes a story easy to follow. Listen to the rhythm of this sentence, and notice how each thought flows into the next.',
                           rate,
                         )
                       }
@@ -308,18 +296,16 @@ export default function VoiceText() {
                           .map((v) => (
                             <option key={v.voiceURI} value={v.voiceURI}>
                               {v.name}
-                              {v.voiceURI.startsWith('neural:')
-                                ? ` · ${v.engine || 'Neural'}`
-                                : ' · Installed'}
+                              {` · ${v.engine || 'Neural'}`}
                             </option>
                           ))}
                       </select>
                     </div>
                   </div>
                   <p className="settings-note">
-                    {isNeural
-                      ? `${voice?.character || 'Neural voice'}. Free speech generated on this device.`
-                      : 'An installed voice, processed on your device. Extra accents depend on the voices installed in your system settings.'}
+                    {voice?.character || 'Neural voice'}. Free speech generated
+                    on this device. Preview a voice before choosing it for your
+                    passage.
                   </p>
                 </div>
                 <div className="settings-group pace-group">
@@ -328,14 +314,20 @@ export default function VoiceText() {
                     <div className="label-row">
                       <label htmlFor="pace">Reading speed</label>
                       <output htmlFor="pace">
-                        {rate.toFixed(2).replace(/0$/, '')}×
+                        {isPhonon
+                          ? rate < 1
+                            ? 'Slower'
+                            : rate > 1
+                              ? 'Faster'
+                              : 'Natural'
+                          : `${rate.toFixed(2).replace(/0$/, '')}×`}
                       </output>
                     </div>
                     <input
                       id="pace"
                       type="range"
-                      min="0.5"
-                      max="1.5"
+                      min="0.8"
+                      max="1.2"
                       step="0.05"
                       disabled={active || importing || exporting}
                       value={rate}
@@ -349,8 +341,9 @@ export default function VoiceText() {
                   </div>
                   <p className="settings-note" id="pace-help">
                     {dictation
-                      ? 'How quickly each phrase is spoken. Writing time is added separately.'
-                      : 'Applies to your preview, reading and audio download.'}
+                      ? 'For clearer slow reading, use a gentle pace and add writing time between phrases.'
+                      : 'A gentle speed range keeps speech clearer. Applies to previews and downloads.'}
+                    {isPhonon && ' Phonon’s pace is approximate.'}
                   </p>
                 </div>
                 {dictation && (
@@ -365,7 +358,7 @@ export default function VoiceText() {
                     <input
                       id="writing-pause"
                       type="range"
-                      min={3}
+                      min={0}
                       max={30}
                       step={1}
                       value={writingPause}
@@ -374,7 +367,8 @@ export default function VoiceText() {
                       onChange={(e) => setWritingPause(Number(e.target.value))}
                     />
                     <p id="writing-pause-help" className="settings-note">
-                      Silence after every phrase, including the last.
+                      Added silence after every phrase, including the last.
+                      Choose 0 for no added writing pause.
                     </p>
                     <div
                       className={`punctuation-setting ${readPunctuation ? 'is-enabled' : ''}`}
@@ -428,7 +422,7 @@ export default function VoiceText() {
                           : 'Preparing the model in your browser. The first use can take longer.'
                         : modelReady
                           ? 'Your text stays here. Generation speed depends on this device.'
-                          : `${isSupertonic ? 'Supertonic needs about 400 MB on first use. ' : 'The first reading downloads the voice model. '}Your browser caches it when storage is available. Models load only when you play or create audio.`}
+                          : `${isPhonon ? 'Phonon needs about 64.5 MB' : isSupertonic ? 'Supertonic needs about 398 MB' : 'Kokoro needs about 88 MB'} on first use. Your browser caches it when storage is available. Models load only when you play or create audio.`}
                     </p>
                     {modelBusy && (
                       <progress
@@ -471,10 +465,10 @@ export default function VoiceText() {
                   <p>Audio is AI-generated. Share it as synthetic speech.</p>
                 </div>
               )}
-              {speech.voicesLoaded && !voice && (
+              {!voice && (
                 <output className="inline-error">
-                  No English voices were found. Download one in your device’s
-                  speech or accessibility settings, then reopen this page.
+                  Choose a voice from the neural voice collection. If it does
+                  not appear, reload this page.
                 </output>
               )}
             </section>

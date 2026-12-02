@@ -17,9 +17,16 @@ await test('additional speakers are the ten archived official presets, with no i
     [...SUPERTONIC_VOICE_IDS],
     ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'],
   );
-  assert.equal(KOKORO_VOICES.length, 28);
-  assert.equal(NEURAL_VOICES.length, 38);
-  assert.equal(new Set(NEURAL_VOICES.map((v) => v.voiceURI)).size, 38);
+  assert.equal(SUPERTONIC_VOICES.length, 10);
+  assert.equal(
+    new Set(NEURAL_VOICES.map((v) => v.voiceURI)).size,
+    NEURAL_VOICES.length,
+  );
+  for (const voice of [...KOKORO_VOICES, ...SUPERTONIC_VOICES]) {
+    assert.ok(
+      NEURAL_VOICES.some((offered) => offered.voiceURI === voice.voiceURI),
+    );
+  }
   for (const voice of SUPERTONIC_VOICES) {
     assert.equal(voice.lang, 'en');
     assert.equal(voice.engine, 'Supertonic');

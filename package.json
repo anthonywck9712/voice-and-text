@@ -18,7 +18,7 @@
     "test": "npm run test:browser",
     "preview": "vite preview",
     "build:pages": "PAGES_BASE_PATH=/voice-and-text/ npm run build",
-    "test:browser": "node --test tests/audio.test.mjs tests/audio-export.test.mjs tests/browser-voice.test.mjs tests/dictation.test.mjs tests/neural-player.test.mjs tests/neural-voice-catalog.test.mjs tests/spoken-punctuation.test.mjs tests/supertonic.test.mjs tests/browser-voice-ui.test.mjs"
+    "test:browser": "node --test tests/audio.test.mjs tests/audio-export.test.mjs tests/browser-voice.test.mjs tests/dictation.test.mjs tests/neural-player.test.mjs tests/neural-voice-catalog.test.mjs tests/spoken-punctuation.test.mjs tests/supertonic.test.mjs tests/browser-voice-ui.test.mjs tests/phonon.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
@@ -37,6 +37,7 @@
     "mammoth": "^1.12.3",
     "onnxruntime-web": "1.26.0-dev.20260416-b7804b056c",
     "pdfjs-dist": "^6.3.289",
+    "phonon-tts": "0.8.0",
     "react": "19.2.8",
     "react-day-picker": "9.8.1",
     "react-dom": "19.2.8",

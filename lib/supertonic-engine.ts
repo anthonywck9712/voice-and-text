@@ -278,7 +278,8 @@ export async function loadSupertonic(onProgress: (info: Progress) => void) {
             latentLength,
           ]),
         );
-        const steps = 5;
+        // The publisher recommends more denoising steps for higher speech quality.
+        const steps = 10;
         const totalSteps = own(
           new ort.Tensor('float32', new Float32Array([steps]), [1]),
         );

@@ -1,10 +1,11 @@
 # Voice & Text
 
-[Open Voice & Text](https://anthonywck9712.github.io/voice-and-text/)
+[Open Voice & Text](https://voice-and-text.pages.dev/)
 
 A free English voice studio that runs on the visitor’s device. Static hosting requires no application server, API key, Azure subscription, or visitor account.
 
-- 28 American and British Kokoro voices and 10 additional Supertonic English presets.
+- Neural voices only: ten Phonon American/British voices, four selected Kokoro alternatives, and ten Supertonic English presets.
+- Gentle native reading pace controls; dictation writing pauses from 0 to 30 seconds.
 - Teacher dictation from pasted text, TXT, DOCX and selectable-text PDF, with editable phrase breaks, writing time and optional spoken punctuation.
 - A 220 ms pause before spoken punctuation; writing pauses occur once per phrase.
 - WAV creation and downloads, independent of live playback.
@@ -30,14 +31,16 @@ PAGES_BASE_PATH=/voice-and-text/ npm run preview
 
 ## Publish
 
+The public Cloudflare address uses a separate Direct Upload deployment: build with `npm run build` (base `/`) and upload only `dist/client`. GitHub pushes do not update that Cloudflare deployment automatically. Never upload the whole development workspace.
+
 The GitHub Actions workflow builds and publishes `dist/client` on pushes to `main`. Set **Settings → Pages → Source → GitHub Actions**. The project path is `/voice-and-text/`; change both the workflow and `build:pages` script if renaming the repository. No secrets are required.
 
 See [the hosting and testing guide](GITHUB-PAGES.md), [developer notes](DEVELOPER.md), and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Before the first reading
 
-Kokoro’s quantized voice model is about 88 MB, plus runtime assets. Supertonic’s separate voice models are about 400 MB. The first download and initialization can take time; later readings can reuse cached files. CPU speed, memory, browser storage and background-tab restrictions affect performance. There is no guarantee of faster generation on older phones.
+The default Phonon model is about 65 MB; Kokoro’s quantized model is about 88 MB, plus runtime assets. Supertonic’s separate voice models are about 400 MB. The first download and initialization can take time; later readings can reuse cached files. CPU speed, memory, browser storage and background-tab restrictions affect performance. There is no guarantee of faster generation on older phones.
 
-Supertonic voices are free under OpenRAIL-M, including use restrictions. Read the linked model licence in the app before selecting them. Generated voices are synthetic; disclose this when sharing Supertonic audio. Installed device voices vary by system and cannot be exported through this app.
+Supertonic voices are free under OpenRAIL-M, including use restrictions. Read the linked model licence in the app before selecting them. Generated voices are synthetic; disclose this when sharing Supertonic audio. Installed system voices are not offered. Every offered voice can create a WAV file.
 
 The website needs HTTPS for microphone access (localhost is allowed for development). Refreshing or closing the page loses unsaved passages and transcripts; save audio and text before leaving.
