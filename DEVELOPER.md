@@ -40,4 +40,4 @@ Run `npm run typecheck`, `npm run test:browser` and `npm run build:pages`. Unit 
 
 ## Dependencies
 
-The browser build excludes Node-only image-processing code inherited through the model libraries. The package audit currently flags the transitive Node `sharp` dependency; it is not bundled in the static site. Keep pinned dependencies and public model revisions under review when updating. See [third-party licences](THIRD_PARTY_NOTICES.md).
+The browser build excludes Node-only image-processing code inherited through the model libraries. Linux CI sets `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` during `npm ci`: browser inference uses WASM/WebGPU and does not need the optional Node CUDA archive, whose old upstream download can return 404. The package audit currently flags the transitive Node `sharp` dependency; it is not bundled in the static site. Keep pinned dependencies and public model revisions under review when updating. See [third-party licences](THIRD_PARTY_NOTICES.md).

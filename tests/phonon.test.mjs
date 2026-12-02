@@ -11,7 +11,7 @@ import {
   phononVoiceUrl,
 } from '../lib/phonon-model.ts';
 
-test('Phonon accepts only pinned ordinary English catalogue voices', () => {
+await test('Phonon accepts only pinned ordinary English catalogue voices', () => {
   assert.equal(PHONON_VOICES.length, 10);
   assert.equal(new Set(PHONON_VOICES.map((v) => v.voiceURI)).size, 10);
   assert.deepEqual(
@@ -29,7 +29,7 @@ test('Phonon accepts only pinned ordinary English catalogue voices', () => {
   }
 });
 
-test('native speed guidance is bounded and goes in the correct direction', () => {
+await test('native speed guidance is bounded and goes in the correct direction', () => {
   assert.equal(phononDurationDelta(1), 0);
   assert.equal(phononDurationDelta(0.8), 0.25);
   assert.equal(phononDurationDelta(1.2), -0.167);
@@ -60,7 +60,7 @@ function fixture({ failFirst = false, sampleRate = 24000 } = {}) {
   return { loads, calls, disposed, loader };
 }
 
-test('voice changes reuse the model; speed changes reload native conditions without altering PCM', async () => {
+await test('voice changes reuse the model; speed changes reload native conditions without altering PCM', async () => {
   const f = fixture();
   const engine = await loadPhonon(() => {}, 1, 'phonon:Harper', f.loader);
   await engine.generate('Hello, class.', { voice: 'phonon:Spencer', speed: 1 });
@@ -87,7 +87,7 @@ test('voice changes reuse the model; speed changes reload native conditions with
   );
 });
 
-test('failed inference releases the model and subsequent generation can recover', async () => {
+await test('failed inference releases the model and subsequent generation can recover', async () => {
   const f = fixture({ failFirst: true });
   const engine = await loadPhonon(() => {}, 1, 'phonon:Harper', f.loader);
   await assert.rejects(
@@ -104,7 +104,7 @@ test('failed inference releases the model and subsequent generation can recover'
   engine.dispose();
 });
 
-test('incompatible model sample rates are rejected and disposed', async () => {
+await test('incompatible model sample rates are rejected and disposed', async () => {
   const f = fixture({ sampleRate: 44100 });
   await assert.rejects(
     loadPhonon(() => {}, 1, 'phonon:Harper', f.loader),
