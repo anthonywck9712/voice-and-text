@@ -24,7 +24,12 @@ import { useTranscription } from '@/hooks/use-transcription';
 import TranscriptionPanel from '@/components/transcription-panel';
 import { useWebMCP } from '@/hooks/use-webmcp';
 import DictationEditor from '@/components/dictation-editor';
+import PronunciationEditor from '@/components/pronunciation-editor';
 import { dictationPhrases, phraseBreaks } from '@/lib/dictation';
+import {
+  applyPronunciations,
+  type PronunciationRule,
+} from '@/lib/pronunciation';
 import { accentName, SAMPLE_TEXT, wordCount } from '@/lib/text';
 import { useBrowserVoice } from '@/hooks/use-browser-voice';
 import AudioDownload from '@/components/audio-download';
@@ -41,6 +46,8 @@ export default function VoiceText() {
   const [dictationText, setDictationText] = useState('');
   const [writingPause, setWritingPause] = useState(8);
   const [readPunctuation, setReadPunctuation] = useState(false);
+  const [sentenceContext, setSentenceContext] = useState(false);
+  const [pronunciations, setPronunciations] = useState<PronunciationRule[]>([]);
   const [importing, setImporting] = useState(false);
   const [rate, setRate] = useState(1);
   const [help, setHelp] = useState(false);
@@ -70,6 +77,7 @@ export default function VoiceText() {
   const isNeural = neuralVoice !== null;
   const isSupertonic = voice?.voiceURI.startsWith('neural:supertonic:');
   const isPhonon = voice?.voiceURI.startsWith('neural:phonon:');
+  const supportsSentenceContext = voice?.engine === 'Kokoro';
   const licenceRequired = isSupertonic && !supertonicAccepted;
   const dictation = mode === 'dictation';
   const paceDescription =
@@ -79,15 +87,19 @@ export default function VoiceText() {
   const paceMultiplier = `${Number(rate.toFixed(2))}×`;
   const currentText = dictation ? dictationText : text;
   const setCurrentText = dictation ? setDictationText : setText;
+  const dictationOptions = {
+    dictationPause: writingPause,
+    readPunctuation,
+    sentenceContext: sentenceContext && supportsSentenceContext,
+    pronunciations,
+  };
   const download = useAudioDownload(
     mode !== 'transcribe' && neuralVoice
       ? {
           text: currentText,
           voice: neuralVoice,
           speed: rate,
-          ...(dictation
-            ? { dictationPause: writingPause, readPunctuation }
-            : {}),
+          ...(dictation ? dictationOptions : {}),
         }
       : null,
   );
@@ -387,9 +399,45 @@ export default function VoiceText() {
                         other marks. Included in audio downloads.
                       </p>
                     </div>
+                    <div
+                      className={`punctuation-setting sentence-context-setting ${sentenceContext && supportsSentenceContext ? 'is-enabled' : ''}`}
+                    >
+                      <label htmlFor="sentence-context">
+                        <input
+                          id="sentence-context"
+                          type="checkbox"
+                          checked={sentenceContext && supportsSentenceContext}
+                          disabled={
+                            !supportsSentenceContext ||
+                            active ||
+                            importing ||
+                            exporting
+                          }
+                          onChange={(e) => setSentenceContext(e.target.checked)}
+                          aria-describedby="sentence-context-help"
+                        />
+                        <span>Preserve sentence context</span>
+                      </label>
+                      <p id="sentence-context-help">
+                        {supportsSentenceContext
+                          ? 'Keeps the sentence’s flow across your phrase breaks. The first phrase may take longer to prepare.'
+                          : 'Choose a Kokoro voice, such as Heart or Emma, to keep the sentence’s flow across your phrase breaks.'}
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>
+              {dictation && (
+                <PronunciationEditor
+                  value={pronunciations}
+                  onChange={setPronunciations}
+                  disabled={active || importing || exporting}
+                  previewDisabled={!voice || Boolean(licenceRequired)}
+                  onPreview={(rule) =>
+                    speech.speak(applyPronunciations(rule.word, [rule]), rate)
+                  }
+                />
+              )}
               {isNeural && (
                 <div
                   className={`model-strip voice-model-strip ${modelReady ? 'model-ready' : ''}`}
@@ -597,9 +645,7 @@ export default function VoiceText() {
                       : speech.speak(
                           currentText,
                           rate,
-                          dictation
-                            ? { dictationPause: writingPause, readPunctuation }
-                            : {},
+                          dictation ? dictationOptions : {},
                         )
                   }
                 >

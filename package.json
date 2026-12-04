@@ -18,7 +18,7 @@
     "test": "npm run test:browser",
     "preview": "vite preview",
     "build:pages": "PAGES_BASE_PATH=/voice-and-text/ npm run build",
-    "test:browser": "node --test tests/audio.test.mjs tests/audio-export.test.mjs tests/browser-voice.test.mjs tests/dictation.test.mjs tests/neural-player.test.mjs tests/neural-voice-catalog.test.mjs tests/spoken-punctuation.test.mjs tests/supertonic.test.mjs tests/browser-voice-ui.test.mjs tests/phonon.test.mjs tests/speech-pace.test.mjs tests/reading-pace.test.mjs"
+    "test:browser": "node --test tests/audio.test.mjs tests/audio-export.test.mjs tests/browser-voice.test.mjs tests/dictation.test.mjs tests/neural-player.test.mjs tests/neural-voice-catalog.test.mjs tests/spoken-punctuation.test.mjs tests/supertonic.test.mjs tests/browser-voice-ui.test.mjs tests/phonon.test.mjs tests/speech-pace.test.mjs tests/reading-pace.test.mjs tests/pronunciation.test.mjs tests/dictation-context.test.mjs tests/sentence-context.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

@@ -7,6 +7,14 @@ import {
 import { speechChunks } from './text';
 import { changeSpeechSpeed } from './speech-pace';
 import {
+  applyPronunciations,
+  applyPronunciationsWithMap,
+  splitPronunciationSource,
+  validatePronunciations,
+} from './pronunciation';
+import { contextSentenceRanges } from './dictation-context-plan';
+import { SentenceContextError } from './sentence-context';
+import {
   dictationSpeechSegments,
   PUNCTUATION_PAUSE_SECONDS,
 } from './spoken-punctuation';
@@ -39,6 +47,11 @@ export type VoiceEngine = {
     text: string,
     options: { voice: string; speed: number },
   ): Promise<{ audio: Float32Array; sampling_rate: number }>;
+  /** Synthesize all segments together and split using model phoneme timing. */
+  generateContext?(
+    segments: string[],
+    options: { voice: string; speed: number },
+  ): Promise<{ audio: Float32Array[]; sampling_rate: number }>;
 };
 export type VoiceSource = (
   request: VoiceRequest,
@@ -77,6 +90,59 @@ export function validateVoiceRequest(request: VoiceRequest) {
     throw new Error(
       'Choose a writing pause of 0–30 seconds and use up to 400 phrases.',
     );
+  const pronunciations = validatePronunciations(request.pronunciations);
+  if (
+    (request.sentenceContext !== undefined &&
+      typeof request.sentenceContext !== 'boolean') ||
+    ((request.sentenceContext || pronunciations.length) &&
+      dictationPause === undefined)
+  )
+    throw new Error(
+      'Sentence context and pronunciation controls are available in Dictation.',
+    );
+  if (
+    request.sentenceContext &&
+    !['af_heart', 'af_bella', 'bf_emma', 'am_michael'].includes(voice)
+  )
+    throw new Error('Choose a Kokoro voice to preserve sentence context.');
+  if (readPunctuation && pronunciations.length) {
+    const marks = dictationSpeechSegments(text).filter(
+      (part) => part.punctuation,
+    );
+    const replacements = applyPronunciationsWithMap(
+      text,
+      pronunciations,
+    ).spans.filter((part) => part.replacement);
+    if (
+      replacements.some((part) =>
+        marks.some(
+          (mark) => mark.offset < part.sourceEnd && mark.end > part.sourceStart,
+        ),
+      )
+    )
+      throw new Error(
+        'A pronunciation includes punctuation that is set to be read aloud. Turn off Read punctuation aloud, or add separate pronunciations for the words on each side of that mark.',
+      );
+  }
+  if (request.sentenceContext && pronunciations.length) {
+    const boundaries = contextSentenceRanges(text)
+      .slice(0, -1)
+      .map((range) => range.end);
+    const replacements = applyPronunciationsWithMap(
+      text,
+      pronunciations,
+    ).spans.filter((part) => part.replacement);
+    if (
+      replacements.some((part) =>
+        boundaries.some(
+          (end) => end > part.sourceStart && end < part.sourceEnd,
+        ),
+      )
+    )
+      throw new Error(
+        'A pronunciation crosses a sentence ending. Add a separate pronunciation for each sentence, or turn off Preserve sentence context.',
+      );
+  }
 }
 
 /** Identical source ranges and PCM timing for playback and file creation. */
@@ -92,6 +158,8 @@ export async function* generateVoiceChunks(
     speed,
     dictationPause,
     readPunctuation = false,
+    sentenceContext = false,
+    pronunciations = [],
   } = request;
   const phrases = dictationPause === undefined ? [] : dictationPhrases(text);
   type Part = {
@@ -104,8 +172,9 @@ export async function* generateVoiceChunks(
     punctuation?: boolean;
     prefix?: string;
     suffix?: string;
+    sentence?: number;
   };
-  const source: Part[] =
+  let source: Part[] =
     dictationPause === undefined
       ? speechChunks(text, 300).map((chunk) => ({
           ...chunk,
@@ -119,6 +188,33 @@ export async function* generateVoiceChunks(
           phrase: i + 1,
           count: phrases.length,
         }));
+  if (sentenceContext) {
+    if (!engine.generateContext)
+      throw new Error(
+        'Sentence context is unavailable for this voice. Choose a Kokoro voice or turn it off.',
+      );
+    const ranges = contextSentenceRanges(text);
+    source = source.flatMap((part) =>
+      ranges.flatMap((range, sentence) => {
+        const start = Math.max(part.offset, range.start);
+        const end = Math.min(part.offset + part.text.length, range.end);
+        if (end <= start) return [];
+        const raw = text.slice(start, end);
+        const value = raw.trim();
+        if (!value) return [];
+        return [
+          {
+            ...part,
+            text: value,
+            offset: start + raw.length - raw.trimStart().length,
+            pauseAfter:
+              end === part.offset + part.text.length ? part.pauseAfter : 0,
+            sentence,
+          },
+        ];
+      }),
+    );
+  }
   const expand = (part: Part): Part[] => {
     if (!readPunctuation) return [part];
     const segments = dictationSpeechSegments(
@@ -161,7 +257,17 @@ export async function* generateVoiceChunks(
   };
   const split = (part: Part, limit: number): Part[] => {
     if (part.punctuation) return [part];
-    const pieces = speechChunks(
+    const splitter = pronunciations.length
+      ? (value: string, size: number) =>
+          splitPronunciationSource(value, size, pronunciations)
+            .filter((part) => part.text.trim())
+            .map((part) => ({
+              text: part.text.trim(),
+              offset:
+                part.offset + part.text.length - part.text.trimStart().length,
+            }))
+      : speechChunks;
+    const pieces = splitter(
       part.text,
       Math.max(
         1,
@@ -187,6 +293,23 @@ export async function* generateVoiceChunks(
   // Expand first so an ellipsis or a quoted question stays intact even when a
   // long phrase needs smaller model inputs. Source ranges never overlap.
   const pending = source.flatMap(expand).flatMap((part) => split(part, 300));
+  const contextGroups = new Map<number, Part[]>();
+  if (sentenceContext)
+    for (const part of pending) {
+      const group = contextGroups.get(part.sentence!) ?? [];
+      group.push(part);
+      contextGroups.set(part.sentence!, group);
+    }
+  // Each sentence is generated once. Keep only its current audio parts in memory;
+  // transferred chunks still own their buffers and demand controls the next sentence.
+  const contextAudio = new Map<
+    Part,
+    { audio: Float32Array; sampling_rate: number }
+  >();
+  const spokenCopy = (part: Part) =>
+    part.punctuation
+      ? part.spoken!
+      : applyPronunciations(part.spoken ?? part.text, pronunciations);
   // Cache only fixed punctuation labels, within this job; never store passage text.
   const cues = new Map<
     string,
@@ -199,12 +322,56 @@ export async function* generateVoiceChunks(
     const chunk = pending.shift()!;
     let result;
     try {
-      result = chunk.punctuation ? cues.get(chunk.spoken!) : undefined;
+      if (sentenceContext && !chunk.punctuation && !contextAudio.has(chunk)) {
+        const group = contextGroups.get(chunk.sentence!)!;
+        contextGroups.delete(chunk.sentence!);
+        const words = group.filter((part) => !part.punctuation);
+        const segments = words.map((part) => {
+          if (!readPunctuation) return spokenCopy(part);
+          const position = group.indexOf(part);
+          let prefix = '',
+            suffix = '';
+          for (let i = position - 1; i >= 0; i--) {
+            const mark = group[i];
+            if (!mark.punctuation || !mark.spoken!.startsWith('open ')) break;
+            prefix = mark.text + prefix;
+          }
+          for (let i = position + 1; i < group.length; i++) {
+            const mark = group[i];
+            if (!mark.punctuation || mark.spoken!.startsWith('open ')) break;
+            if (!/^(?:hyphen|slash|backslash)$/u.test(mark.spoken!))
+              suffix += mark.text;
+          }
+          return `${prefix}${applyPronunciations(part.text, pronunciations)}${suffix}`;
+        });
+        const generated = await engine.generateContext!(segments, {
+          voice,
+          speed,
+        });
+        signal.throwIfAborted();
+        if (
+          generated.audio.length !== words.length ||
+          generated.sampling_rate !== 24000
+        )
+          throw new SentenceContextError(
+            'Sentence context could not place these breaks. Adjust the breaks or turn sentence context off.',
+          );
+        words.forEach((part, i) =>
+          contextAudio.set(part, {
+            audio: generated.audio[i],
+            sampling_rate: generated.sampling_rate,
+          }),
+        );
+      }
+      result = chunk.punctuation
+        ? cues.get(chunk.spoken!)
+        : contextAudio.get(chunk);
+      contextAudio.delete(chunk);
       if (!result) {
         const synthesisSpeed = engine.nativeSpeed
           ? Math.max(speed, engine.minNativeSpeed ?? speed)
           : 1;
-        result = await engine.generate(chunk.spoken ?? chunk.text, {
+        result = await engine.generate(spokenCopy(chunk), {
           voice,
           // Let capable models plan slower speech before creating the waveform.
           // Phonon has only weak pacing hints and uses the speech tempo adapter.
@@ -239,6 +406,14 @@ export async function* generateVoiceChunks(
       }
     } catch (error) {
       if (
+        sentenceContext &&
+        error instanceof Error &&
+        error.message === 'VOICE_INPUT_TOO_LONG'
+      )
+        throw new SentenceContextError(
+          'This sentence is too long for sentence context. Divide it into shorter sentences or turn sentence context off.',
+        );
+      if (
         !(error instanceof Error) ||
         error.message !== 'VOICE_INPUT_TOO_LONG' ||
         chunk.punctuation ||
@@ -250,13 +425,22 @@ export async function* generateVoiceChunks(
       while (true) {
         parts = split(chunk, limit);
         if (parts.length > 1) break;
-        if (limit === 1) throw error;
+        if (limit === 1)
+          throw new Error(
+            'A word or pronunciation is too long for this voice. Shorten its pronunciation and try again.',
+          );
         limit = Math.max(1, Math.floor(limit / 2));
       }
       pending.unshift(...parts);
       continue;
     }
     signal.throwIfAborted();
+    if (
+      !result.audio?.length ||
+      !result.audio.every(Number.isFinite) ||
+      ![24000, 44100, 48000].includes(result.sampling_rate)
+    )
+      throw new Error('The voice produced invalid audio. Try another voice.');
     const silence = chunk.punctuation
       ? Math.round(PUNCTUATION_PAUSE_SECONDS * result.sampling_rate)
       : 0;

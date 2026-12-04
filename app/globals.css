@@ -1310,6 +1310,90 @@ progress.reading-progress::-moz-progress-bar {
   color: #726978;
   line-height: 1.65;
 }
+.sentence-context-setting:has(input:disabled:not(:checked)) {
+  background: #faf9fc;
+}
+.pronunciation-editor {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.pronunciation-editor summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--purple-dark);
+  font-size: 14px;
+  font-weight: 750;
+  min-height: 30px;
+}
+.pronunciation-editor summary::-webkit-details-marker { display: none; }
+.pronunciation-editor summary:focus-visible {
+  outline: 3px solid #9b7aba;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.pronunciation-editor[open] summary > svg { transform: rotate(180deg); }
+.pronunciation-count {
+  display: inline-block;
+  margin-left: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.pronunciation-content > .settings-note:first-child {
+  max-width: 85ch;
+  margin-top: 9px;
+}
+.pronunciation-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  margin-top: 18px;
+}
+.pronunciation-entry input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #dedee8;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+}
+.pronunciation-entry input:disabled {
+  background: #f6f5f8;
+  color: var(--muted);
+}
+.pronunciation-limit { margin-top: 9px; }
+.pronunciation-error {
+  margin: 10px 0 0;
+  color: #a13d44;
+  font-size: 13px;
+}
+.pronunciation-rules { list-style: none; padding: 0; margin: 16px 0 0; }
+.pronunciation-rules li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.pronunciation-rule-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pronunciation-rule-copy strong { display: block; font-size: 14px; font-weight: 650; }
+.pronunciation-rule-copy span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.pronunciation-rule-copy b { font-weight: 500; color: #494353; }
+.pronunciation-rules .text-button { font-size: 13px; gap: 5px; flex-shrink: 0; }
+.pronunciation-rules .icon-button { flex-shrink: 0; }
+@media (max-width: 680px) {
+  .pronunciation-entry { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pronunciation-entry .secondary-button { justify-self: start; }
+  .pronunciation-rules li { gap: 8px; }
+}
 .dictation-live { display: flex; gap: 14px; align-items: center; margin: 0 18px 12px; padding: 18px; border-left: 3px solid var(--purple); background: var(--soft); border-radius: 4px 12px 12px 4px; color: var(--purple-dark); }
 .dictation-live.is-writing { border-color: var(--teal); background: #eef7f5; color: #285e58; }
 .dictation-live > div { flex: 1; min-width: 0; }

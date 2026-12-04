@@ -58,6 +58,10 @@ Run the automated commands in [DEVELOPER.md](DEVELOPER.md). They validate source
 - [ ] Compare natural and slow pace with the same passage; check intelligibility, pitch, question intonation, repeated words and omitted words.
 - [ ] Set writing time to 0, 1, 2 and 8 seconds. Verify exact silence in exported WAV, prompt phrase-by-phrase playback at zero, and pause/resume.
 - [ ] Toggle punctuation aloud off and on. Confirm a short pause before each spoken mark, the chosen writing pauses, and matching playback/WAV content.
+- [ ] Select a Kokoro voice and enable Preserve sentence context. Test one sentence split across several teacher lines, then multiple sentences on one line. Confirm complete word endings, natural phrasing, original text highlighting and writing pauses only at teacher breaks. Repeat with punctuation aloud enabled.
+- [ ] Move a break to an awkward word boundary and try a very long sentence. If timing cannot be validated, confirm the recovery message; move the break or disable sentence context and retry. Check Stop/Cancel while the whole sentence is being prepared.
+- [ ] Add a pronunciation such as Siobhan → shi-vawn, preview it, and generate playback plus WAV. Verify the written passage stays unchanged, unrelated substrings are untouched, rules do not cascade, and punctuation labels are unaffected. Remove the rule and verify the prepared WAV disappears.
+- [ ] Change to a non-Kokoro voice: sentence context must show unavailable while pronunciation controls continue working. Refresh and confirm unsaved passage/rules are cleared as described.
 - [ ] Download a WAV from each neural engine; open it in an independent audio player. Verify non-silent complete speech and the expected duration including the final dictation pause.
 - [ ] Grant, deny and dismiss microphone permission in separate trials. Check that the microphone indicator tracks reality and no device remains active after stop, cancel or leaving the page.
 - [ ] Record English speech and upload a short English audio file. Compare the resulting transcript with the source; test backgrounding and cancellation.

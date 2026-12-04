@@ -1,10 +1,13 @@
 import { grammaticalPhrases } from './phrase-boundaries.ts';
+import type { PronunciationRule } from './pronunciation.ts';
 
 export const MAX_PASSAGE_LENGTH = 20000;
 export const MAX_PHRASES = 400;
 export type ReadingOptions = {
   dictationPause?: number;
   readPunctuation?: boolean;
+  sentenceContext?: boolean;
+  pronunciations?: PronunciationRule[];
 };
 export type PhrasePosition = {
   phrase: number;
